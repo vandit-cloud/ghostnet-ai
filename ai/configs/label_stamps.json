@@ -1,0 +1,32 @@
+{
+  "created_utc": "2026-10-03T19:38:17.027801+00:00",
+  "source": "median box size per class over the TRAIN split label files",
+  "label_files": 13896,
+  "stamps": {
+    "wreck": {
+      "w_frac": 0.07187,
+      "h_frac": 0.07031,
+      "n_boxes": 1373
+    },
+    "plane": {
+      "w_frac": 0.64002,
+      "h_frac": 0.64348,
+      "n_boxes": 100
+    },
+    "debris": {
+      "w_frac": 0.473,
+      "h_frac": 0.986,
+      "n_boxes": 1556
+    },
+    "ghost_pot": {
+      "w_frac": 0.06982,
+      "h_frac": 0.06854,
+      "n_boxes": 7434
+    },
+    "ghost_net": {
+      "w_frac": 0.24219,
+      "h_frac": 0.25652,
+      "n_boxes": 2246
+    }
+  }
+}

@@ -7,5 +7,6 @@ export const NAV_ITEMS = [
   { href: "/app/map", label: "GIS Map", detail: "Monitor geospatial spread and vessel route", index: "06" },
   { href: "/app/reports", label: "Reports", detail: "Export decision-ready operational evidence", index: "07" },
   { href: "/app/analytics", label: "Analytics", detail: "Platform-wide trends across every survey", index: "08" },
-  { href: "/app/settings", label: "Settings", detail: "Profile, security, and account preferences", index: "09" },
+  { href: "/app/labelling", label: "Labelling", detail: "Draw training labels with model help (beta)", index: "09" },
+  { href: "/app/settings", label: "Settings", detail: "Profile, security, and account preferences", index: "10" },
 ];

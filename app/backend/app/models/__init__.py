@@ -9,6 +9,7 @@ from app.models.processing_job import ProcessingJob
 from app.models.detection import Detection
 from app.models.detection_review import DetectionReview
 from app.models.report import Report
+from app.models.frame_label import FrameLabel, LabellingSession
 
 __all__ = [
     "User",
@@ -22,4 +23,6 @@ __all__ = [
     "Detection",
     "DetectionReview",
     "Report",
+    "FrameLabel",
+    "LabellingSession",
 ]
