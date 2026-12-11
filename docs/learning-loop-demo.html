@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GhostNet Loop Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app shell — top bar with four screens; review screen is list | canvas | inspector */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --ink:#14232c; --muted:#56656e; --rule:#d6dde1;
+  --accent:#a8631a; --accent-soft:#f4e6d6; --sea:#1f5f73; --sea-soft:#dcebef;
+  --ok:#2d7a4a; --ok-soft:#dff0e5; --warn:#9a4a12; --warn-soft:#f7e3d3; --stop:#a0322b; --stop-soft:#f6dedb;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e171c; --surface:#15222a; --ink:#e3eaed; --muted:#97a7b0; --rule:#2a3a43;
+  --accent:#e2a15a; --accent-soft:#3a2a18; --sea:#7cc0d3; --sea-soft:#17323b;
+  --ok:#7fcf9b; --ok-soft:#173326; --warn:#f0a874; --warn-soft:#3a2416; --stop:#f08a80; --stop-soft:#3c1d1a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e171c; --surface:#15222a; --ink:#e3eaed; --muted:#97a7b0; --rule:#2a3a43;
+  --accent:#e2a15a; --accent-soft:#3a2a18; --sea:#7cc0d3; --sea-soft:#17323b;
+  --ok:#7fcf9b; --ok-soft:#173326; --warn:#f0a874; --warn-soft:#3a2416; --stop:#f08a80; --stop-soft:#3c1d1a;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:1.7rem;font-weight:800} h2{font-size:1.2rem;font-weight:600} h3{font-size:1rem;font-weight:600}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:4px 6px}
+.mono{font-family:var(--mono);font-size:.85em}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+
+.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px}
+.brand{font-family:var(--display);font-weight:800;font-size:1.05rem}
+.brand span{font-family:var(--mono);font-weight:400;font-size:.75rem;color:var(--muted);margin-left:8px;letter-spacing:.06em;text-transform:uppercase}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:1px solid transparent;background:none;padding:6px 12px;border-radius:5px;font-weight:500;color:var(--muted)}
+nav button .n{font-family:var(--mono);font-size:.75rem;margin-right:6px;color:var(--accent)}
+nav button[aria-current="true"]{background:var(--sea-soft);color:var(--ink);border-color:var(--rule)}
+nav .sep{width:1px;background:var(--rule);margin:4px 6px}
+.top .spacer{flex:1}
+.demo-note{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+
+.btn{border:1px solid var(--rule);background:var(--surface);padding:7px 14px;border-radius:5px;font-weight:500}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--sea);border-color:var(--sea);color:var(--bg)}
+.btn.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.btn.stop{background:var(--stop-soft);border-color:var(--stop);color:var(--stop)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:.85rem}
+
+main{padding-inline:16px;padding-block:22px 60px;max-width:1280px;margin:0 auto}
+.screen{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:7px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+
+.pill{display:inline-block;font-family:var(--mono);font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;padding:1px 8px;border-radius:99px;font-weight:500;white-space:nowrap}
+.p-unseen{background:var(--bg);color:var(--muted);border:1px solid var(--rule)}
+.p-touched,.p-keep,.p-pending{background:var(--warn-soft);color:var(--warn)}
+.p-complete,.p-ok,.p-confirmed,.p-promote{background:var(--ok-soft);color:var(--ok)}
+.p-corrected,.p-added,.p-sea,.p-exam{background:var(--sea-soft);color:var(--sea)}
+.p-rejected,.p-stop,.p-reject{background:var(--stop-soft);color:var(--stop)}
+.p-high{background:var(--stop-soft);color:var(--stop)} .p-medium{background:var(--warn-soft);color:var(--warn)} .p-low{background:var(--bg);color:var(--muted);border:1px solid var(--rule)}
+
+/* upload */
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.choice label{border:1px solid var(--rule);border-radius:7px;padding:14px;display:flex;gap:10px;cursor:pointer;background:var(--surface)}
+.choice label:has(input:checked){border-color:var(--sea);background:var(--sea-soft)}
+.choice b{display:block;font-family:var(--display)}
+.switch{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--rule);border-radius:7px;padding:14px;cursor:pointer}
+.switch input{width:18px;height:18px;margin-top:2px}
+.file{display:flex;gap:14px;align-items:center;border:1px dashed var(--muted);border-radius:7px;padding:14px}
+.file .ico{font-family:var(--mono);font-size:.75rem;background:var(--accent-soft);color:var(--accent);padding:10px 8px;border-radius:4px}
+.stagelist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:.82rem}
+.stagelist li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.stagelist li .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--rule);flex:none}
+.stagelist li.on{color:var(--ink)} .stagelist li.on .dot{border-color:var(--accent);background:var(--accent-soft)}
+.stagelist li.done{color:var(--ink)} .stagelist li.done .dot{border-color:var(--ok);background:var(--ok)}
+
+/* review */
+.rv-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:6px 14px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--sea);color:var(--bg)}
+.counts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nudge{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--warn-soft);border:1px solid var(--warn);color:var(--ink);border-radius:7px;padding:10px 14px}
+.nudge p{flex:1;min-width:220px}
+.rv-grid{display:grid;grid-template-columns:250px minmax(0,1fr) 270px;gap:14px;align-items:start}
+@media (max-width:1000px){.rv-grid{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto}
+.item{border:1px solid var(--rule);background:var(--surface);border-radius:6px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.item[aria-current="true"]{border-color:var(--sea);box-shadow:0 0 0 1px var(--sea)}
+.item .row{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+.item .cls{font-weight:600}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tool{border:1px solid var(--rule);background:var(--surface);padding:5px 10px;border-radius:5px;font-size:.86rem}
+.tool[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tool kbd,.kbd{font-family:var(--mono);font-size:.7rem;opacity:.7;margin-left:4px}
+.canvas-wrap{background:#000;border-radius:6px;overflow:hidden;border:1px solid var(--rule);position:relative}
+canvas#cv{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none}
+.frame-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.frame-bar .grow{flex:1}
+.examnote{background:var(--sea-soft);color:var(--ink);border-radius:6px;padding:8px 12px;font-size:.86rem}
+.insp dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:.88rem}
+.insp dt{color:var(--muted)} .insp dd{margin:0}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px}
+.help{font-size:.86rem;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.help ul{margin:0;padding-left:1.1em}
+
+/* tables */
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:7px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:middle;white-space:nowrap}
+th{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+pre.out{margin:0;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;font-family:var(--mono);font-size:.78rem;max-height:220px;overflow:auto;white-space:pre}
+
+/* model */
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;font-size:.88rem}
+@media (max-width:560px){.bar{grid-template-columns:1fr 70px}.bar .track{grid-column:1/-1;grid-row:2}}
+.track{height:9px;border-radius:5px;background:var(--bg);border:1px solid var(--rule);overflow:hidden}
+.fill{height:100%;background:var(--warn)} .fill.full{background:var(--ok)}
+.bar .v{font-family:var(--mono);font-size:.8rem;text-align:right}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.slot{border:1px solid var(--rule);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.slot.live{border-color:var(--ok);background:var(--ok-soft)}
+.slot .lbl{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.slot b{font-family:var(--mono);font-size:.95rem;overflow-wrap:anywhere}
+.scen{display:flex;flex-direction:column;gap:8px}
+.scen label{display:flex;gap:10px;border:1px solid var(--rule);border-radius:6px;padding:10px 12px;cursor:pointer}
+.scen label:has(input:checked){border-color:var(--sea);background:var(--sea-soft)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rules li{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:start;font-size:.9rem}
+.verdict{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:7px;border:1px solid var(--rule)}
+.verdict.promote{background:var(--ok-soft);border-color:var(--ok)}
+.verdict.keep{background:var(--warn-soft);border-color:var(--warn)}
+.verdict.reject{background:var(--stop-soft);border-color:var(--stop)}
+.verdict b{font-family:var(--display);font-size:1.15rem}
+svg.ci .axis{stroke:var(--muted);stroke-width:1}
+svg.ci .ln{stroke-width:3;stroke-linecap:round}
+svg.ci .up{stroke:var(--ok)} svg.ci .dn{stroke:var(--stop)} svg.ci .mid{stroke:var(--warn)}
+svg.ci .pt{fill:var(--ink)}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:.9rem;max-width:min(560px,calc(100% - 32px));opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+#toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">GhostNet<span>Learning loop · clickable demo</span></div>
+  <nav id="nav">
+    <button data-go="upload"><span class="n">1</span>Upload</button>
+    <button data-go="review"><span class="n">2</span>Review</button>
+    <button data-go="deliver"><span class="n">3</span>Deliver</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button data-go="model"><span class="n">Admin</span>Model</button>
+  </nav>
+  <span class="spacer"></span>
+  <span class="demo-note">Synthetic sonar · illustrative numbers · nothing is saved</span>
+  <button class="btn sm" id="resetBtn">Start over</button>
+</header>
+
+<main>
+  <section id="s-upload" class="screen"></section>
+
+  <section id="s-review" class="screen" hidden>
+    <div id="rv-empty" class="card" hidden><h2>No survey yet</h2><p class="muted">Upload the sample survey first. The model's suggestions appear here.</p><div><button class="btn primary" data-go="upload">Go to upload</button></div></div>
+    <div id="rv-body">
+      <div class="rv-top">
+        <div class="seg" role="group" aria-label="Review mode">
+          <button id="modeTargets" aria-pressed="true">Targets</button>
+          <button id="modeFrames" aria-pressed="false">Frames</button>
+        </div>
+        <span class="muted small" id="modeHint"></span>
+        <span class="spacer" style="flex:1"></span>
+        <div class="counts" id="counts"></div>
+      </div>
+      <div id="nudge" class="nudge" hidden style="margin-top:12px"></div>
+      <div class="rv-grid" style="margin-top:14px">
+        <aside class="card" style="padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 id="listTitle">Contacts</h3><span id="listFilter"></span></div>
+          <div class="list" id="list"></div>
+        </aside>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <div class="toolbar">
+            <button class="tool" data-tool="select" aria-pressed="true">Select<kbd>V</kbd></button>
+            <button class="tool" data-tool="click" aria-pressed="false">Click outline<kbd>O</kbd></button>
+            <button class="tool" data-tool="stamp" aria-pressed="false">Pot stamp<kbd>S</kbd></button>
+            <button class="tool" data-tool="box" aria-pressed="false">Draw box<kbd>B</kbd></button>
+            <label class="small muted" for="newCls" style="margin-left:6px">New objects are</label>
+            <select id="newCls"></select>
+          </div>
+          <div class="canvas-wrap"><canvas id="cv" width="640" height="400" aria-label="Sonar frame"></canvas></div>
+          <div class="frame-bar" id="frameBar"></div>
+          <div id="examNote" class="examnote" hidden>This frame is in the <b>exam slice</b>. Review it as normal. Its labels are used to test new models and never train them.</div>
+        </div>
+        <aside class="card insp" id="insp"></aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-deliver" class="screen" hidden></section>
+  <section id="s-model" class="screen" hidden></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+// ---------- constants and sample data ----------
+const W = 640, H = 400;
+const CLASSES = ['wreck', 'ghost_pot', 'debris', 'ghost_net', 'plane'];
+const BOX_COLOR = { wreck:'#f2b25c', ghost_pot:'#6fd3ee', debris:'#c9a0ff', ghost_net:'#ff8a7e', plane:'#a6e08f' };
+// Frames of a synthetic 4-line survey. objs = what is really on the seabed; sug = what the model suggests.
+const SPEC = [
+  { line:'L1', objs:[{k:'wreck',x:420,y:150,w:84,h:28},{k:'rock',x:190,y:250,w:26,h:20}], sug:[{o:0,cls:'wreck',s:0.62},{o:1,cls:'ghost_pot',s:0.31}] },
+  { line:'L1', objs:[{k:'pot',x:470,y:120,w:12,h:12},{k:'pot',x:220,y:280,w:12,h:12},{k:'rock',x:520,y:300,w:30,h:22}], sug:[{o:0,cls:'ghost_pot',s:0.18}] },
+  { line:'L2', objs:[{k:'debris',x:380,y:200,w:46,h:30}], sug:[{o:0,cls:'wreck',s:0.41}] },
+  { line:'L2', objs:[{k:'net',x:110,y:90,w:160,h:60},{k:'rock',x:450,y:260,w:28,h:24}], sug:[{o:0,cls:'ghost_net',s:0.55},{o:1,cls:'debris',s:0.22}] },
+  { line:'L3', objs:[{k:'rock',x:240,y:170,w:22,h:18},{k:'rock',x:500,y:90,w:34,h:26}], sug:[{o:0,cls:'ghost_pot',s:0.12}] },
+  { line:'L3', objs:[{k:'wreck',x:140,y:200,w:110,h:34},{k:'pot',x:440,y:310,w:12,h:12}], sug:[{o:0,cls:'wreck',s:0.71}] },
+  { line:'L4', objs:[{k:'pot',x:400,y:140,w:12,h:12},{k:'debris',x:160,y:260,w:40,h:28}], sug:[{o:0,cls:'ghost_pot',s:0.26},{o:1,cls:'debris',s:0.33}] },
+  { line:'L4', objs:[{k:'rock',x:380,y:230,w:30,h:24},{k:'rock',x:210,y:120,w:24,h:20}], sug:[] },
+];
+const EXAM_LINE = 'L4';
+const READY = { frames:300, perClass:30, neg:200 };
+const SIM_BATCH = { frames:75, wreck:9, ghost_pot:14, debris:8, plane:0, nets:3, neg:52 };
+
+// Exam outcomes. Only the gv8 headline (0.295 -> 0.302) is a measured project number; the rest are illustrative.
+const LIVE_FROZEN = { wreck:{n:180,v:0.200}, ghost_pot:{n:310,v:0.071}, debris:{n:64,v:0.245}, plane:{n:52,v:0.310}, ghost_net:{n:12,v:0.012} };
+const SCENARIOS = {
+  nogain: { title:'Small fine-tune, no proven gain', desc:'The most common outcome. Gains are smaller than the test noise.',
+    site:{d:0.012,lo:-0.018,hi:0.041}, cls:{wreck:[0.006,-0.030,0.041],ghost_pot:[0.004,-0.021,0.030],debris:[-0.011,-0.060,0.040],plane:[0.002,-0.050,0.052],ghost_net:[0.020,-0.120,0.150]},
+    klein:[17.6,17.1], pinta:[3,3], lat:1.01 },
+  promote: { title:'Adapted to this site', desc:'Enough reviewed frames from one site. Clear gain on their sea and nothing broken elsewhere.',
+    site:{d:0.071,lo:0.032,hi:0.110}, cls:{wreck:[0.004,-0.031,0.040],ghost_pot:[0.013,-0.012,0.038],debris:[-0.008,-0.055,0.041],plane:[-0.003,-0.052,0.047],ghost_net:[0.010,-0.130,0.140]},
+    klein:[17.6,9.8], pinta:[3,4], lat:1.02 },
+  forget: { title:'Learned the site, forgot wrecks', desc:'Better on the site slice, but wrecks got worse and rock alarms went up.',
+    site:{d:0.052,lo:0.012,hi:0.091}, cls:{wreck:[-0.074,-0.118,-0.031],ghost_pot:[0.010,-0.015,0.035],debris:[-0.020,-0.070,0.030],plane:[-0.010,-0.060,0.040],ghost_net:[0.000,-0.120,0.120]},
+    klein:[17.6,22.4], pinta:[3,2], lat:1.00 },
+  gv8: { title:'Real numbers: gv8c vs gv8b', desc:'Measured: frozen test mAP50 0.295 to 0.302. No site slice exists for this pair.',
+    real:true, site:null, cls:null, overall:[0.295,0.302], klein:null, pinta:null, lat:1.00 },
+};
+
+// ---------- state ----------
+let S;
+function freshState() {
+  return {
+    screen:'upload', goal:'targets', consent:true, processing:false, processed:false,
+    mode:'targets', fi:0, sel:null, tool:'select', newCls:'ghost_pot', onlyOpen:false,
+    frames:[], anns:[], status:[],
+    extra:{frames:0,wreck:0,ghost_pot:0,debris:0,plane:0,nets:0,neg:0},
+    consumed:{frames:0,wreck:0,ghost_pot:0,debris:0,plane:0,nets:0,neg:0},
+    scenario:'nogain', override:false, run:null, cycle:0,
+    registry:{ live:{name:'gv5', note:'shipped detector'}, previous:null, shelved:[] },
+  };
+}
+S = freshState();
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const fmt = (v, d=3) => (v > 0 ? '+' : '') + v.toFixed(d);
+const pct = v => v.toFixed(2);
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+const isKept = a => a.state === 'confirmed' || a.state === 'corrected' || a.state === 'added';
+const frameAnns = fi => S.anns.filter(a => a.fi === fi);
+const pendingIn = fi => frameAnns(fi).filter(a => a.state === 'pending').length;
+function priority(a){
+  if (a.cls === 'ghost_net') return 'high';
+  if (a.score == null) return 'medium';
+  return a.score >= 0.5 ? 'high' : a.score >= 0.25 ? 'medium' : 'low';
+}
+const PRI_RANK = { high:0, medium:1, low:2 };
+
+// ---------- synthetic sonar ----------
+function speckle(ctx, x, y, w, h, rnd){
+  x = Math.max(0, x|0); y = Math.max(0, y|0); w = Math.min(W - x, w|0); h = Math.min(H - y, h|0);
+  if (w <= 0 || h <= 0) return;
+  const im = ctx.getImageData(x, y, w, h), d = im.data;
+  for (let i = 0; i < d.length; i += 4){ const m = 0.65 + rnd()*0.6; d[i] *= m; d[i+1] *= m; d[i+2] *= m; }
+  ctx.putImageData(im, x, y);
+}
+function drawObj(ctx, o, rnd){
+  const cx = o.x + o.w/2, side = cx > W/2 ? 1 : -1, dist = Math.abs(cx - W/2);
+  const k = { wreck:0.6, pot:1.6, debris:0.5, rock:0.9, net:0 }[o.k];
+  const len = k * Math.max(o.w, o.h) * (0.5 + dist/320);
+  if (len > 0){
+    ctx.filter = 'blur(1.5px)';
+    ctx.fillStyle = 'rgba(3,2,1,0.85)';
+    const x0 = side > 0 ? o.x + o.w - 2 : o.x + 2 - len;
+    ctx.fillRect(x0, o.y + o.h*0.15, len, o.h*0.7);
+  }
+  ctx.filter = 'blur(0.6px)';
+  if (o.k === 'wreck'){
+    ctx.fillStyle = 'rgba(255,212,150,0.95)';
+    ctx.beginPath(); ctx.ellipse(cx, o.y + o.h/2, o.w/2, o.h/2, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(110,70,35,0.7)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(o.x + o.w*(0.18 + i*0.15), o.y + o.h*0.25, 3, o.h*0.5);
+    ctx.fillStyle = 'rgba(255,240,205,1)'; ctx.fillRect(o.x + o.w*0.42, o.y + o.h*0.3, o.w*0.16, o.h*0.4);
+  } else if (o.k === 'pot'){
+    ctx.fillStyle = 'rgba(255,225,170,1)'; ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = 'rgba(90,60,30,0.8)'; ctx.fillRect(o.x + 3, o.y + 3, o.w - 6, o.h - 6);
+  } else if (o.k === 'debris'){
+    ctx.fillStyle = 'rgba(250,205,145,0.88)';
+    for (let i = 0; i < 7; i++){ ctx.beginPath(); ctx.ellipse(o.x + 6 + rnd()*(o.w - 12), o.y + 5 + rnd()*(o.h - 10), 3 + rnd()*5, 2 + rnd()*4, rnd()*3, 0, Math.PI*2); ctx.fill(); }
+  } else if (o.k === 'rock'){
+    ctx.fillStyle = 'rgba(232,182,122,0.55)';
+    for (let i = 0; i < 9; i++){ ctx.beginPath(); ctx.ellipse(o.x + o.w*0.2 + rnd()*o.w*0.6, o.y + o.h*0.2 + rnd()*o.h*0.6, 4 + rnd()*6, 3 + rnd()*5, rnd()*3, 0, Math.PI*2); ctx.fill(); }
+  } else if (o.k === 'net'){
+    ctx.fillStyle = 'rgba(255,220,165,0.95)';
+    const ph = rnd()*6;
+    for (let t = 0; t <= 1; t += 0.018){ if (rnd() < 0.25) continue;
+      ctx.fillRect(o.x + t*o.w, o.y + o.h/2 + Math.sin(t*6 + ph)*o.h*0.4, 2.2, 2.2); }
+  }
+  ctx.filter = 'none';
+  speckle(ctx, Math.min(o.x, o.x - len) - 2, o.y - 2, o.w + len + 4, o.h + 4, rnd);
+}
+function makeImage(spec, seed){
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'), rnd = rng(seed);
+  const ph = [rnd()*6, rnd()*6, rnd()*6];
+  const img = ctx.createImageData(W, H), d = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const r = Math.abs(x - W/2); let v;
+    if (r < 16) v = 8 + rnd()*14;                                   // water column below the towfish
+    else {
+      const g = 175*Math.exp(-(r - 16)/300) + 35;                    // returns fade with range
+      const tex = 1 + 0.18*Math.sin(x*0.031 + ph[0] + Math.sin(y*0.02 + ph[1])*2) + 0.12*Math.sin(y*0.057 + ph[2] + x*0.011);
+      const sp = -Math.log(1 - rnd()*0.999)*0.55 + 0.45;            // speckle, mean ~1
+      v = g*tex*sp; if (r < 26) v *= 0.4 + (r - 16)*0.06;
+    }
+    v = Math.max(0, Math.min(255, v));
+    const i = (y*W + x)*4; d[i] = v; d[i+1] = v*0.78; d[i+2] = v*0.5; d[i+3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  spec.objs.forEach(o => drawObj(ctx, o, rnd));
+  return c;
+}
+let IMAGES = [];
+
+// ---------- processing ----------
+function buildSurvey(){
+  const rnd = rng(42); let id = 1;
+  S.frames = SPEC.map((f, i) => ({ ...f, idx:i, exam: S.consent && f.line === EXAM_LINE }));
+  S.status = SPEC.map(() => 'unseen');
+  S.anns = [];
+  SPEC.forEach((f, fi) => f.sug.forEach(sg => {
+    const o = f.objs[sg.o], j = () => (rnd() - 0.5)*6;
+    S.anns.push({ id:id++, fi, cls:sg.cls, modelCls:sg.cls, score:sg.s, origin:'model', state:'pending',
+      box:{ x:o.x - 3 + j(), y:o.y - 3 + j(), w:o.w + 6, h:o.h + 6 } });
+  }));
+  S.nextId = id;
+  if (!IMAGES.length) IMAGES = SPEC.map((f, i) => makeImage(f, 1000 + i*17));
+}
+
+// ---------- actions ----------
+function touch(fi){ if (S.status[fi] !== 'touched') { const was = S.status[fi]; S.status[fi] = 'touched'; if (was === 'complete') toast('Frame edited after it was complete. It needs Frame complete again.'); } }
+function findAnn(id){ return S.anns.find(a => a.id === id); }
+function confirmAnn(a){ if (a.origin === 'model') a.state = a.cls === a.modelCls ? 'confirmed' : 'corrected'; touch(a.fi); }
+function setClass(a, cls){ a.cls = cls; if (a.origin === 'model') a.state = cls === a.modelCls ? 'confirmed' : 'corrected'; touch(a.fi); }
+function rejectAnn(a){
+  if (a.origin === 'surveyor'){ S.anns = S.anns.filter(x => x !== a); S.sel = null; touch(a.fi); return; }
+  a.state = 'rejected'; touch(a.fi);
+}
+function resetAnn(a){ if (a.origin === 'model'){ a.state = 'pending'; a.cls = a.modelCls; touch(a.fi); } }
+function addAnn(box, cls){
+  const a = { id:S.nextId++, fi:S.fi, cls, modelCls:null, score:null, origin:'surveyor', state:'added', box };
+  S.anns.push(a); S.sel = a.id; touch(S.fi);
+  return a;
+}
+function completeFrame(fi){
+  const p = pendingIn(fi);
+  if (p){ toast(`${p} suggestion${p > 1 ? 's' : ''} on this frame still undecided. Confirm or reject each one first.`); return; }
+  S.status[fi] = 'complete';
+  toast(S.frames[fi].exam ? 'Frame complete. Its labels go to the exam slice.' : (S.consent ? 'Frame complete. It can now train the model.' : 'Frame complete.'));
+  const next = S.status.findIndex((s, i) => i > fi && s !== 'complete');
+  if (S.mode === 'frames' && next >= 0) { S.fi = next; S.sel = null; }
+}
+
+// ---------- navigation ----------
+function go(screen){ S.screen = screen; render(); window.scrollTo(0, 0); }
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); }
+});
+$('#resetBtn').addEventListener('click', () => { const imgs = IMAGES; S = freshState(); IMAGES = imgs; render(); toast('Demo reset.'); });
+
+function render(){
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.go === S.screen)));
+  ['upload','review','deliver','model'].forEach(s => { $('#s-' + s).hidden = s !== S.screen; });
+  if (S.screen === 'upload') renderUpload();
+  if (S.screen === 'review') renderReview();
+  if (S.screen === 'deliver') renderDeliver();
+  if (S.screen === 'model') renderModel();
+}
+
+// ---------- 1 · upload ----------
+function renderUpload(){
+  const locked = S.processed || S.processing;
+  $('#s-upload').innerHTML = `
+    <div><h1>New survey</h1><p class="muted">Every upload goes through the same pipeline. The goal only changes where review starts.</p></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>File</h2>
+        <div class="file"><span class="ico">XTF</span><div><b class="mono">northsea_demo.xtf</b><p class="small muted">8 frames · 4 survey lines (L1–L4) · synthetic sample</p></div></div>
+        <h2>Goal</h2>
+        <div class="choice">
+          <label><input type="radio" name="goal" value="targets" ${S.goal === 'targets' ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+            <span><b>Find targets</b><span class="small muted">For a survey. Review opens on the contact list, sorted by priority.</span></span></label>
+          <label><input type="radio" name="goal" value="dataset" ${S.goal === 'dataset' ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+            <span><b>Label a dataset</b><span class="small muted">For unlabelled images. Review opens frame by frame, with a progress count.</span></span></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="consent" ${S.consent ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+          <span><b>Let this survey improve the model</b><br><span class="small muted">Turn on only when the client has agreed in writing. When on, line ${EXAM_LINE} is set aside as the exam slice. You review it as normal, and it is used only to test new models.</span></span></label>
+        <div><button class="btn primary" id="startBtn" ${locked ? 'disabled' : ''}>Upload and run model</button>
+          ${S.processed ? '<span class="small muted" style="margin-left:10px">Processed. Use Start over to change these choices.</span>' : ''}</div>
+      </div>
+      <div class="card">
+        <h2>Processing</h2>
+        <ol class="stagelist" id="procStages">${['Validating','Decoding pings','Detection','Verification','Calibration','Geotagging','Saving suggestions'].map(s => `<li><span class="dot"></span>${s}</li>`).join('')}</ol>
+        <p class="small muted" id="procNote">${S.processed ? `Done. ${S.anns.length} suggestions on ${SPEC.length} frames.` : 'Waiting for upload.'}</p>
+        ${S.processed ? '<div><button class="btn primary" data-go="review">Open review</button></div>' : ''}
+      </div>
+    </div>`;
+  if (S.processed) document.querySelectorAll('#procStages li').forEach(li => li.className = 'done');
+  document.querySelectorAll('input[name=goal]').forEach(r => r.addEventListener('change', () => { S.goal = r.value; }));
+  $('#consent').addEventListener('change', e => { S.consent = e.target.checked; });
+  $('#startBtn').addEventListener('click', startProcessing);
+}
+function startProcessing(){
+  S.processing = true; renderUpload();
+  const lis = [...document.querySelectorAll('#procStages li')];
+  let i = 0;
+  const step = () => {
+    lis.forEach((li, j) => li.className = j < i ? 'done' : j === i ? 'on' : '');
+    if (i === lis.length){
+      buildSurvey(); S.processing = false; S.processed = true;
+      S.mode = S.goal === 'dataset' ? 'frames' : 'targets';
+      S.fi = 0; S.sel = null;
+      go('review'); toast(S.goal === 'dataset' ? 'Labelling mode: go frame by frame.' : 'Targets mode: go through the contacts.');
+      return;
+    }
+    i++; setTimeout(step, 260);
+  };
+  step();
+}
+
+// ---------- 2 · review ----------
+const cv = $('#cv'), cx = cv.getContext('2d');
+let drag = null;
+
+function renderReview(){
+  $('#rv-empty').hidden = S.processed; $('#rv-body').hidden = !S.processed;
+  if (!S.processed) return;
+  $('#modeTargets').setAttribute('aria-pressed', String(S.mode === 'targets'));
+  $('#modeFrames').setAttribute('aria-pressed', String(S.mode === 'frames'));
+  $('#modeHint').textContent = S.mode === 'targets'
+    ? 'Go through contacts by priority. Draw anything the model missed.'
+    : 'Go frame by frame. Decide every suggestion, add what was missed, then press Frame complete.';
+  const c = { unseen:0, touched:0, complete:0 }; S.status.forEach(s => c[s]++);
+  $('#counts').innerHTML = `<span class="pill p-complete">${c.complete} complete</span><span class="pill p-touched">${c.touched} touched</span><span class="pill p-unseen">${c.unseen} unseen</span>`;
+  // nudge: flagged-but-incomplete frames cannot train
+  const touched = S.status.filter(s => s === 'touched').length;
+  const nudge = $('#nudge');
+  nudge.hidden = !(S.mode === 'targets' && touched > 0);
+  if (!nudge.hidden) nudge.innerHTML = `<p><b>${touched} frame${touched > 1 ? 's' : ''} you worked on ${touched > 1 ? 'are' : 'is'} not complete.</b> Contacts and the report already include your changes. Only complete frames can train the model, because unlabelled objects left in a frame would teach it "seabed".</p><button class="btn sm" id="nudgeBtn">Finish them in Frames mode</button>`;
+  if (!nudge.hidden) $('#nudgeBtn').addEventListener('click', () => { S.mode = 'frames'; S.onlyOpen = true; const f = S.status.findIndex(s => s === 'touched'); if (f >= 0) S.fi = f; S.sel = null; renderReview(); });
+  // class select
+  const ns = $('#newCls');
+  ns.innerHTML = CLASSES.map(k => `<option value="${k}" ${k === S.newCls ? 'selected' : ''}>${k}</option>`).join('');
+  document.querySelectorAll('.tool').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool)));
+  renderList(); renderFrameBar(); renderInspector(); drawCanvas();
+}
+$('#modeTargets').addEventListener('click', () => { S.mode = 'targets'; renderReview(); });
+$('#modeFrames').addEventListener('click', () => { S.mode = 'frames'; renderReview(); });
+$('#newCls').addEventListener('change', e => { S.newCls = e.target.value; });
+document.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.tool; renderReview(); }));
+
+function renderList(){
+  const list = $('#list');
+  if (S.mode === 'targets'){
+    $('#listTitle').textContent = 'Contacts';
+    $('#listFilter').innerHTML = '<span class="small muted">by priority</span>';
+    const items = S.anns.slice().sort((a, b) => (a.origin === 'surveyor') - (b.origin === 'surveyor') || PRI_RANK[priority(a)] - PRI_RANK[priority(b)] || (b.score || 0) - (a.score || 0));
+    list.innerHTML = items.map(a => `
+      <button class="item" data-ann="${a.id}" aria-current="${S.sel === a.id}">
+        <span class="row"><span class="cls">${a.cls}</span>${a.origin === 'model' ? `<span class="pill p-${priority(a)}">${priority(a)}</span>` : '<span class="pill p-added">added</span>'}</span>
+        <span class="row small muted"><span>Frame ${a.fi + 1}${a.score != null ? ' · score ' + pct(a.score) : ' · by you'}</span><span class="pill p-${a.state}">${a.state}</span></span>
+      </button>`).join('') || '<p class="muted small">No contacts.</p>';
+  } else {
+    $('#listTitle').textContent = 'Frames';
+    $('#listFilter').innerHTML = `<label class="small muted"><input type="checkbox" id="onlyOpen" ${S.onlyOpen ? 'checked' : ''}> not complete</label>`;
+    $('#onlyOpen').addEventListener('change', e => { S.onlyOpen = e.target.checked; renderList(); });
+    list.innerHTML = S.frames.map((f, i) => (S.onlyOpen && S.status[i] === 'complete') ? '' : `
+      <button class="item" data-frame="${i}" aria-current="${S.fi === i}">
+        <span class="row"><span class="cls">Frame ${i + 1}</span><span class="pill p-${S.status[i]}">${S.status[i]}</span></span>
+        <span class="row small muted"><span>line ${f.line} · ${pendingIn(i)} undecided</span>${f.exam ? '<span class="pill p-exam">exam</span>' : ''}</span>
+      </button>`).join('') || '<p class="muted small">Every frame is complete.</p>';
+  }
+}
+$('#list').addEventListener('click', e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  if (it.dataset.ann){ const a = findAnn(+it.dataset.ann); S.fi = a.fi; S.sel = a.id; }
+  else { S.fi = +it.dataset.frame; S.sel = null; }
+  renderReview();
+});
+
+function renderFrameBar(){
+  const fi = S.fi, f = S.frames[fi], p = pendingIn(fi);
+  $('#frameBar').innerHTML = `
+    <button class="btn sm" id="prevF" ${fi === 0 ? 'disabled' : ''}>← Prev</button>
+    <b>Frame ${fi + 1} of ${S.frames.length}</b><span class="muted small">line ${f.line}</span>
+    <span class="pill p-${S.status[fi]}">${S.status[fi]}</span>
+    <span class="small muted">${p ? p + ' undecided' : 'all suggestions decided'}</span>
+    <span class="grow"></span>
+    <button class="btn sm ok" id="completeF" ${S.status[fi] === 'complete' ? 'disabled' : ''}>Frame complete <span class="kbd">F</span></button>
+    <button class="btn sm" id="nextF" ${fi === S.frames.length - 1 ? 'disabled' : ''}>Next →</button>`;
+  $('#examNote').hidden = !f.exam;
+  $('#prevF').addEventListener('click', () => { S.fi--; S.sel = null; renderReview(); });
+  $('#nextF').addEventListener('click', () => { S.fi++; S.sel = null; renderReview(); });
+  $('#completeF').addEventListener('click', () => { completeFrame(S.fi); renderReview(); });
+}
+
+function renderInspector(){
+  const a = S.sel != null ? findAnn(S.sel) : null, el = $('#insp');
+  if (!a || a.fi !== S.fi){
+    el.innerHTML = `<h3>Tools</h3>
+      <div class="help">
+        <p>Click a box to select it. Dashed boxes are model suggestions waiting for you.</p>
+        <ul>
+          <li><b>Click outline</b>: click an object to outline it. In the app this is SAM (works well on wrecks).</li>
+          <li><b>Pot stamp</b>: one click places a pot-sized box.</li>
+          <li><b>Draw box</b>: drag a box. Nets are painted with the brush in the app.</li>
+        </ul>
+        <p>Keys: <span class="mono">C</span> confirm · <span class="mono">X</span> not a target · <span class="mono">F</span> frame complete · <span class="mono">← →</span> frames</p>
+        <p>Missed objects in this sample: a second pot on frame 2, a pot on frame 6, a debris field that the model calls a wreck on frame 3, and rocks it calls pots.</p>
+      </div>`;
+    return;
+  }
+  const how = a.origin === 'model' ? `Model suggestion · score ${pct(a.score)}` : 'Added by you';
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${a.origin === 'model' ? 'Suggestion' : 'Your object'} #${a.id}</h3><span class="pill p-${a.state}">${a.state}</span></div>
+    <dl><dt>Source</dt><dd>${how}</dd>
+      ${a.origin === 'model' ? `<dt>Model said</dt><dd>${a.modelCls}</dd><dt>Priority</dt><dd>${priority(a)}</dd>` : ''}
+      <dt>Size</dt><dd>${(a.box.w*0.08).toFixed(1)} × ${(a.box.h*0.15).toFixed(1)} m</dd>
+      <dt>Class</dt><dd><select id="clsSel" ${a.state === 'rejected' ? 'disabled' : ''}>${CLASSES.map(k => `<option ${k === a.cls ? 'selected' : ''}>${k}</option>`).join('')}</select></dd></dl>
+    <div class="btnrow">
+      ${a.origin === 'model' && a.state !== 'rejected' ? `<button class="btn sm ok" id="cBtn">Confirm <span class="kbd">C</span></button>` : ''}
+      ${a.state !== 'rejected' ? `<button class="btn sm stop" id="xBtn">${a.origin === 'model' ? 'Not a target' : 'Delete'} <span class="kbd">X</span></button>` : ''}
+      ${a.origin === 'model' && a.state !== 'pending' ? `<button class="btn sm" id="rBtn">Undo</button>` : ''}
+    </div>
+    <p class="small muted">${a.state === 'rejected' ? 'Rejected. This spot becomes a hard negative, teaching the model what is not a target.' : a.state === 'corrected' ? 'Class corrected. The contact and the training label both use your class.' : a.origin === 'surveyor' ? 'Added. It becomes a contact now. It can train once the frame is complete.' : 'Changing the class counts as a correction.'}</p>
+    <p class="small muted">Size is in metres from the pixel scale (illustrative 0.08 m across, 0.15 m along track).</p>`;
+  const sel = $('#clsSel'); if (sel) sel.addEventListener('change', e => { setClass(a, e.target.value); renderReview(); });
+  const cB = $('#cBtn'); if (cB) cB.addEventListener('click', () => { confirmAnn(a); renderReview(); });
+  const xB = $('#xBtn'); if (xB) xB.addEventListener('click', () => { rejectAnn(a); renderReview(); });
+  const rB = $('#rBtn'); if (rB) rB.addEventListener('click', () => { resetAnn(a); renderReview(); });
+}
+
+function label(ctx, x, y, text, color){
+  ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
+  const w = ctx.measureText(text).width + 8, ly = y - 15 < 0 ? y + 1 : y - 15;
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(x, ly, w, 14);
+  ctx.fillStyle = color; ctx.fillText(text, x + 4, ly + 11);
+}
+function drawCanvas(){
+  if (!S.processed) return;
+  cx.drawImage(IMAGES[S.fi], 0, 0);
+  for (const a of frameAnns(S.fi)){
+    const b = a.box, col = a.state === 'rejected' ? '#ff8a7e' : BOX_COLOR[a.cls], selected = a.id === S.sel;
+    cx.save();
+    cx.lineWidth = selected ? 3 : 1.8;
+    cx.setLineDash(a.state === 'pending' ? [6,4] : a.state === 'rejected' ? [3,3] : []);
+    if (selected){ cx.strokeStyle = '#ffffff'; cx.lineWidth = 5; cx.strokeRect(b.x, b.y, b.w, b.h); cx.lineWidth = 2.5; }
+    cx.strokeStyle = col; cx.strokeRect(b.x, b.y, b.w, b.h);
+    if (a.state === 'rejected'){ cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + b.w, b.y + b.h); cx.moveTo(b.x + b.w, b.y); cx.lineTo(b.x, b.y + b.h); cx.stroke(); }
+    cx.restore();
+    const txt = a.state === 'pending' ? `${a.cls} ${pct(a.score)}?` : a.state === 'rejected' ? 'not a target' : a.state === 'added' ? `+ ${a.cls}` : `✓ ${a.cls}`;
+    label(cx, b.x, b.y, txt, col);
+  }
+  if (drag && drag.w !== undefined){
+    cx.save(); cx.setLineDash([4,3]); cx.strokeStyle = '#ffffff'; cx.lineWidth = 1.5;
+    cx.strokeRect(drag.x, drag.y, drag.w, drag.h); cx.restore();
+  }
+}
+function toImage(e){ const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left)*W/r.width, y:(e.clientY - r.top)*H/r.height }; }
+function hit(p){
+  const c = frameAnns(S.fi).filter(a => p.x >= a.box.x - 4 && p.x <= a.box.x + a.box.w + 4 && p.y >= a.box.y - 4 && p.y <= a.box.y + a.box.h + 4);
+  c.sort((a, b) => a.box.w*a.box.h - b.box.w*b.box.h);
+  return c[0] || null;
+}
+function outlineAt(p){
+  const o = S.frames[S.fi].objs.find(o => p.x >= o.x - 6 && p.x <= o.x + o.w + 6 && p.y >= o.y - 6 && p.y <= o.y + o.h + 6);
+  return o ? { x:o.x - 3, y:o.y - 3, w:o.w + 6, h:o.h + 6 } : null;
+}
+cv.addEventListener('pointerdown', e => {
+  if (!S.processed) return;
+  const p = toImage(e);
+  if (S.tool === 'select'){ const a = hit(p); S.sel = a ? a.id : null; renderReview(); return; }
+  if (S.tool === 'stamp'){ addAnn({ x:p.x - 9, y:p.y - 9, w:18, h:18 }, 'ghost_pot'); toast('Pot stamp placed (ghost_pot).'); renderReview(); return; }
+  if (S.tool === 'click'){
+    const b = outlineAt(p);
+    if (!b){ toast('No outline found here. Use Draw box instead.'); return; }
+    addAnn(b, S.newCls); toast(`Outlined as ${S.newCls}. Change the class on the right if needed.`); renderReview(); return;
+  }
+  if (S.tool === 'box'){ drag = { sx:p.x, sy:p.y }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return; const p = toImage(e);
+  drag.x = Math.min(drag.sx, p.x); drag.y = Math.min(drag.sy, p.y); drag.w = Math.abs(p.x - drag.sx); drag.h = Math.abs(p.y - drag.sy);
+  drawCanvas();
+});
+cv.addEventListener('pointerup', () => {
+  if (!drag) return; const d = drag; drag = null;
+  if (d.w > 5 && d.h > 5){ addAnn({ x:d.x, y:d.y, w:d.w, h:d.h }, S.newCls); toast(`Added ${S.newCls}.`); }
+  renderReview();
+});
+document.addEventListener('keydown', e => {
+  if (S.screen !== 'review' || !S.processed || e.target.closest('select,input')) return;
+  const a = S.sel != null ? findAnn(S.sel) : null, k = e.key.toLowerCase();
+  if (k === 'c' && a && a.origin === 'model' && a.state !== 'rejected'){ confirmAnn(a); }
+  else if (k === 'x' && a && a.state !== 'rejected'){ rejectAnn(a); }
+  else if (k === 'f'){ completeFrame(S.fi); }
+  else if (k === 'arrowright' && S.fi < S.frames.length - 1){ S.fi++; S.sel = null; }
+  else if (k === 'arrowleft' && S.fi > 0){ S.fi--; S.sel = null; }
+  else if ({ v:'select', o:'click', s:'stamp', b:'box' }[k]){ S.tool = { v:'select', o:'click', s:'stamp', b:'box' }[k]; }
+  else return;
+  e.preventDefault(); renderReview();
+});
+
+// ---------- 3 · deliver ----------
+function contacts(){ return S.anns.filter(isKept); }
+function completeFrames(){ return S.frames.filter((f, i) => S.status[i] === 'complete'); }
+function yolo(){
+  return completeFrames().map(f => {
+    const rows = frameAnns(f.idx).filter(isKept).map(a => {
+      const b = a.box; return `${CLASSES.indexOf(a.cls)} ${((b.x + b.w/2)/W).toFixed(4)} ${((b.y + b.h/2)/H).toFixed(4)} ${(b.w/W).toFixed(4)} ${(b.h/H).toFixed(4)}`;
+    });
+    return `# frame_${String(f.idx + 1).padStart(3,'0')}.txt\n` + (rows.join('\n') || '(empty frame: no objects)');
+  }).join('\n\n');
+}
+function coco(){
+  const fr = completeFrames(); let id = 1;
+  return JSON.stringify({
+    images: fr.map(f => ({ id:f.idx + 1, file_name:`frame_${String(f.idx + 1).padStart(3,'0')}.png`, width:W, height:H })),
+    categories: CLASSES.map((c, i) => ({ id:i, name:c })),
+    annotations: fr.flatMap(f => frameAnns(f.idx).filter(isKept).map(a => ({ id:id++, image_id:f.idx + 1, category_id:CLASSES.indexOf(a.cls), bbox:[a.box.x, a.box.y, a.box.w, a.box.h].map(v => +v.toFixed(1)) }))),
+  }, null, 2);
+}
+function download(name, text, type){
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function renderDeliver(){
+  const el = $('#s-deliver');
+  if (!S.processed){ el.innerHTML = `<div class="card"><h2>Nothing to deliver yet</h2><p class="muted">Upload and review a survey first.</p><div><button class="btn primary" data-go="upload">Go to upload</button></div></div>`; return; }
+  const cs = contacts(), cf = completeFrames(), p = rawPool();
+  const how = a => a.state === 'corrected' ? `corrected from ${a.modelCls}` : a.state;
+  el.innerHTML = `
+    <div><h1>Deliver</h1><p class="muted">The same annotations feed three things: contacts, a label download, and the training pool.</p></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>Contacts and report</h2><span class="small muted">confirmed, corrected and added objects</span></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>#</th><th>Frame</th><th>Class</th><th>How</th><th>Priority</th><th>Size (m)</th></tr></thead>
+        <tbody>${cs.map(a => `<tr><td class="mono">${a.id}</td><td>${a.fi + 1}</td><td>${a.cls}</td><td><span class="pill p-${a.state}">${how(a)}</span></td><td>${a.origin === 'model' ? `<span class="pill p-${priority(a)}">${priority(a)}</span>` : '<span class="pill p-medium">medium</span>'}</td><td class="mono">${(a.box.w*0.08).toFixed(1)} × ${(a.box.h*0.15).toFixed(1)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No contacts yet. Confirm or add objects in Review.</td></tr>'}</tbody>
+      </table></div>
+      <p class="small muted">Rejected suggestions are left out. Objects you drew are real contacts, which today's app can't do.</p>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Label download</h2>
+        <p class="small muted">Complete frames only (${cf.length} of ${S.frames.length}). This is "labelling on its own": it works even if the model never retrains.</p>
+        <div class="btnrow"><button class="btn primary" id="dlYolo" ${cf.length ? '' : 'disabled'}>Download YOLO</button><button class="btn" id="dlCoco" ${cf.length ? '' : 'disabled'}>Download COCO</button></div>
+        <pre class="out">${cf.length ? yolo() : 'Press Frame complete on at least one frame in Review.'}</pre>
+      </div>
+      <div class="card">
+        <h2>Training pool contribution</h2>
+        ${S.consent ? `
+          <dl class="insp" style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0">
+            <dt class="muted">Complete frames (train)</dt><dd class="mono">${p.frames}</dd>
+            <dt class="muted">Boxes</dt><dd class="mono">wreck ${p.wreck} · pot ${p.ghost_pot} · debris ${p.debris}</dd>
+            <dt class="muted">Net masks (U-Net)</dt><dd class="mono">${p.nets}</dd>
+            <dt class="muted">Hard negatives</dt><dd class="mono">${p.neg}</dd>
+            <dt class="muted">Exam slice frames</dt><dd class="mono">${p.exam} complete (line ${EXAM_LINE})</dd>
+          </dl>
+          <p class="small muted">Touched frames don't count. Rejections count right away, because "this is not a target" is safe to learn from.</p>
+          <div><button class="btn" data-go="model">Open Model page</button></div>`
+        : `<p class="muted">Off for this survey (no client consent). Nothing from it is used for training.</p>`}
+      </div>
+    </div>`;
+  const y = $('#dlYolo'); if (y) y.addEventListener('click', () => download('labels_yolo.txt', yolo(), 'text/plain'));
+  const c = $('#dlCoco'); if (c) c.addEventListener('click', () => download('labels_coco.json', coco(), 'application/json'));
+}
+
+// ---------- admin · model ----------
+function rawPool(){
+  const p = { frames:0, wreck:0, ghost_pot:0, debris:0, plane:0, nets:0, neg:0, exam:0 };
+  if (S.processed && S.consent){
+    S.frames.forEach((f, fi) => {
+      const fa = frameAnns(fi), st = S.status[fi];
+      if (f.exam){ if (st === 'complete') p.exam++; return; }
+      p.neg += fa.filter(a => a.state === 'rejected').length;
+      if (st === 'complete'){ p.frames++; fa.filter(isKept).forEach(a => { if (a.cls === 'ghost_net') p.nets++; else p[a.cls]++; }); }
+    });
+  }
+  for (const k in S.extra) p[k] += S.extra[k];
+  return p;
+}
+function pool(){ const r = rawPool(), p = { ...r }; for (const k in S.consumed) p[k] = Math.max(0, r[k] - S.consumed[k]); return p; }
+function readiness(p){
+  const rows = [
+    ['Complete frames', p.frames, READY.frames],
+    ['wreck boxes', p.wreck, READY.perClass],
+    ['ghost_pot boxes', p.ghost_pot, READY.perClass],
+    ['debris boxes', p.debris, READY.perClass],
+    ['Hard negatives', p.neg, READY.neg],
+  ];
+  return { rows, ready: rows.every(r => r[1] >= r[2]) };
+}
+function gate(sc){
+  const r = [];
+  if (!sc.site) r.push({ t:'Site gain proven', ok:false, why:`No site exam slice for this pair. Frozen test changed ${fmt(sc.overall[1] - sc.overall[0])}, inside the ±0.03 noise.` });
+  else r.push({ t:'Site gain proven', ok:sc.site.lo > 0, why:`Site slice ${fmt(sc.site.d)}, 95% interval [${fmt(sc.site.lo)}, ${fmt(sc.site.hi)}]. ${sc.site.lo > 0 ? 'The lower end is above 0.' : 'The interval includes 0.'}` });
+  if (!sc.cls) r.push({ t:'No class confidently worse', ok:null, why:'Per-class numbers not recorded for this pair. Not checked.' });
+  else {
+    const voters = Object.keys(sc.cls).filter(k => LIVE_FROZEN[k].n >= 50), small = Object.keys(sc.cls).filter(k => LIVE_FROZEN[k].n < 50);
+    const bad = voters.filter(k => sc.cls[k][2] < 0);
+    r.push({ t:'No class confidently worse', ok:bad.length === 0, why: bad.length ? `${bad.join(', ')}: the whole interval is below 0.` : `${voters.length} classes vote and none is confidently worse. ${small.join(', ')} has fewer than 50 test boxes, so it is reported but doesn't vote.` });
+  }
+  if (!sc.klein) r.push({ t:'False alarms don\'t climb', ok:null, why:'Klein and PINTA checks were not run for this pair.' });
+  else { const ok = sc.klein[1] <= sc.klein[0]*1.10 && sc.pinta[1] >= sc.pinta[0];
+    r.push({ t:'False alarms don\'t climb', ok, why:`Klein rock alarms ${sc.klein[0]} to ${sc.klein[1]} per km² (limit ${(sc.klein[0]*1.1).toFixed(1)}). PINTA wrecks named right ${sc.pinta[0]} to ${sc.pinta[1]} of 9.` }); }
+  r.push({ t:'It runs', ok:sc.lat <= 1.2, why:`Loads, output format matches, ${sc.lat.toFixed(2)}× the live model's time per frame (limit 1.20×).` });
+  const verdict = (r[1].ok === false || r[2].ok === false) ? 'reject' : r.every(x => x.ok !== false) ? 'promote' : 'keep';
+  return { rules:r, verdict };
+}
+function ciSvg(lo, hi, d){
+  const sx = v => 70 + Math.max(-0.15, Math.min(0.15, v))*400, cls = lo > 0 ? 'up' : hi < 0 ? 'dn' : 'mid';
+  return `<svg class="ci" width="140" height="18" viewBox="0 0 140 18" aria-label="interval ${fmt(lo)} to ${fmt(hi)}"><line class="axis" x1="70" y1="2" x2="70" y2="16"/><line class="ln ${cls}" x1="${sx(lo)}" y1="9" x2="${sx(hi)}" y2="9"/><circle class="pt" cx="${sx(d)}" cy="9" r="3"/></svg>`;
+}
+function renderModel(){
+  const p = pool(), rd = readiness(p), reg = S.registry, run = S.run;
+  const examTable = sc => sc.cls ? `
+    <div class="tablewrap"><table>
+      <thead><tr><th>Frozen test</th><th>Boxes</th><th>Live</th><th>Candidate</th><th>Change</th><th>95% interval</th><th></th><th>Votes</th></tr></thead>
+      <tbody>${Object.keys(sc.cls).map(k => { const [d, lo, hi] = sc.cls[k], L = LIVE_FROZEN[k];
+        return `<tr><td>${k}</td><td class="mono">${L.n}</td><td class="mono">${L.v.toFixed(3)}</td><td class="mono">${(L.v + d).toFixed(3)}</td><td class="mono">${fmt(d)}</td><td class="mono">[${fmt(lo)}, ${fmt(hi)}]</td><td>${ciSvg(lo, hi, d)}</td><td>${L.n >= 50 ? 'yes' : '<span class="muted">too few</span>'}</td></tr>`; }).join('')}
+        <tr><td><b>Site exam slice</b></td><td class="mono">line ${EXAM_LINE}</td><td colspan="2" class="muted small">mAP50 change</td><td class="mono">${fmt(sc.site.d)}</td><td class="mono">[${fmt(sc.site.lo)}, ${fmt(sc.site.hi)}]</td><td>${ciSvg(sc.site.lo, sc.site.hi, sc.site.d)}</td><td>decides</td></tr>
+      </tbody></table></div>`
+    : `<div class="tablewrap"><table><thead><tr><th>Frozen test</th><th>gv8b (live)</th><th>gv8c (candidate)</th><th>Change</th><th>Test noise</th></tr></thead>
+      <tbody><tr><td>mAP50, all classes</td><td class="mono">${sc.overall[0].toFixed(3)}</td><td class="mono">${sc.overall[1].toFixed(3)}</td><td class="mono">${fmt(sc.overall[1] - sc.overall[0])}</td><td class="mono">±0.03</td></tr></tbody></table></div>`;
+  let runHtml = '';
+  if (run){
+    const stages = ['Build pool: 25% new data, 75% replay of old data', 'Fine-tune detector, 15 epochs from the live model', p.nets || run.nets ? 'Fine-tune U-Net on new net masks' : 'U-Net: no new net masks, skipped', 'Exam: frozen test, site slice, PINTA, Klein', 'Promotion gate'];
+    runHtml = `<div class="card">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>Training run · ${run.cand}</h2><span class="small muted">on the training machine, never the survey laptop</span></div>
+      <ol class="stagelist">${stages.map((s, i) => `<li class="${i < run.stage ? 'done' : i === run.stage ? 'on' : ''}"><span class="dot"></span>${s}</li>`).join('')}</ol>
+      ${run.result ? `
+        <h3>Exam report</h3>${examTable(SCENARIOS[run.sc])}
+        ${SCENARIOS[run.sc].real ? '<p class="small muted">These are measured project numbers.</p>' : '<p class="small muted">Illustrative numbers. Intervals come from bootstrap resampling by survey line.</p>'}
+        <h3>should_promote(live, candidate)</h3>
+        <ul class="rules">${run.result.rules.map((x, i) => `<li><span class="pill ${x.ok === true ? 'p-ok' : x.ok === false ? 'p-stop' : 'p-unseen'}">${x.ok === true ? 'pass' : x.ok === false ? 'fail' : 'n/a'}</span><span><b>${i + 1}. ${x.t}.</b> ${x.why}</span></li>`).join('')}</ul>
+        <div class="verdict ${run.result.verdict}"><span class="pill p-${run.result.verdict}">${run.result.verdict}</span><b>${{ promote:'Promoted. The new model is live.', keep:'Kept the current model.', reject:'Rejected. The candidate is shelved and flagged.' }[run.result.verdict]}</b>
+          <span class="small">${{ promote:'The backend reloaded it without a restart. The old model is one click away.', keep:'Not proven better. The pool keeps its data, and the next cycle will have more.', reject:'Something got worse. Check the pool for bad labels before the next cycle.' }[run.result.verdict]}</span></div>
+        <div><button class="btn" id="newRun">Set up another cycle</button></div>` : ''}
+    </div>`;
+  }
+  $('#s-model').innerHTML = `
+    <div><h1>Model</h1><p class="muted">Admin view. Surveyors never wait on anything here.</p></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><h2>Model registry</h2>
+        <button class="btn sm" id="rollback" ${reg.previous ? '' : 'disabled'}>Roll back to ${reg.previous ? reg.previous.name : 'previous'}</button></div>
+      <div class="slots">
+        <div class="slot live"><span class="lbl">Live</span><b>${reg.live.name}</b><span class="small muted">${reg.live.note}</span></div>
+        <div class="slot"><span class="lbl">Previous</span><b>${reg.previous ? reg.previous.name : '—'}</b><span class="small muted">${reg.previous ? reg.previous.note : 'nothing to roll back to'}</span></div>
+        <div class="slot"><span class="lbl">Shelved</span><b>${reg.shelved.length ? reg.shelved.map(s => s.name).join(', ') : '—'}</b><span class="small muted">${reg.shelved.length ? reg.shelved.map(s => s.name + ': ' + s.note).join(' · ') : 'candidates that did not pass'}</span></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><h2>Training pool</h2><span class="pill ${rd.ready ? 'p-ok' : 'p-keep'}">${rd.ready ? 'ready' : 'filling'}</span></div>
+        <div class="bars">${rd.rows.map(([n, v, t]) => `<div class="bar"><span>${n}</span><div class="track"><div class="fill ${v >= t ? 'full' : ''}" style="width:${Math.min(100, v/t*100)}%"></div></div><span class="v">${v} / ${t}</span></div>`).join('')}</div>
+        <p class="small muted">From your demo survey: ${S.consent && S.processed ? `${rawPool().frames - S.extra.frames} complete frames, ${rawPool().neg - S.extra.neg} negatives` : 'nothing (no consent or not processed)'}. U-Net net masks: ${p.nets}. "Ready" requires class coverage, not just a raw count.</p>
+        <div class="btnrow"><button class="btn" id="simBtn">Simulate another reviewed survey from this site</button></div>
+      </div>
+      <div class="card">
+        <h2>Next training cycle</h2>
+        <p class="small muted">In the real app this starts on its own when the pool is ready. Pick how this demo cycle turns out:</p>
+        <div class="scen">${Object.entries(SCENARIOS).map(([k, s]) => `<label><input type="radio" name="scen" value="${k}" ${S.scenario === k ? 'checked' : ''} ${run && !run.result ? 'disabled' : ''}><span><b>${s.title}</b>${s.real ? ' <span class="pill p-sea">measured</span>' : ''}<br><span class="small muted">${s.desc}</span></span></label>`).join('')}</div>
+        <label class="small"><input type="checkbox" id="override" ${S.override ? 'checked' : ''}> Ignore the ready check (demo only)</label>
+        <div><button class="btn primary" id="trainBtn" ${(rd.ready || S.override) && !(run && !run.result) ? '' : 'disabled'}>Start training</button></div>
+      </div>
+    </div>
+    ${runHtml}`;
+  document.querySelectorAll('input[name=scen]').forEach(r => r.addEventListener('change', () => { S.scenario = r.value; }));
+  $('#override').addEventListener('change', e => { S.override = e.target.checked; renderModel(); });
+  $('#simBtn').addEventListener('click', () => { for (const k in SIM_BATCH) S.extra[k] += SIM_BATCH[k]; toast(`Added ${SIM_BATCH.frames} reviewed frames and ${SIM_BATCH.neg} negatives (simulated).`); renderModel(); });
+  $('#trainBtn').addEventListener('click', startTraining);
+  $('#rollback').addEventListener('click', () => { const r = S.registry; [r.live, r.previous] = [r.previous, r.live]; toast(`Rolled back. ${r.live.name} is live again; backend reloaded.`); renderModel(); });
+  const nr = $('#newRun'); if (nr) nr.addEventListener('click', () => { S.run = null; renderModel(); });
+}
+function startTraining(){
+  S.cycle++;
+  const sc = S.scenario, cand = sc === 'gv8' ? 'gv8c' : `gv5-site-c${S.cycle}`;
+  S.run = { sc, cand, stage:0, result:null, nets:pool().nets };
+  renderModel();
+  const tick = () => {
+    if (!S.run) return;
+    S.run.stage++;
+    if (S.run.stage >= 5){
+      const res = gate(SCENARIOS[sc]); S.run.result = res; S.run.stage = 5;
+      const reg = S.registry, entry = { name:cand, note:'' };
+      if (res.verdict === 'promote'){
+        entry.note = `promoted, cycle ${S.cycle}`; reg.previous = reg.live; reg.live = entry;
+        S.consumed = { ...rawPool() }; delete S.consumed.exam;
+        toast(`${cand} is live. Backend reloaded, no restart.`);
+      } else {
+        entry.note = res.verdict === 'keep' ? 'no proven gain' : 'failed a safety rule';
+        reg.shelved.unshift(entry);
+        toast(res.verdict === 'keep' ? 'Kept the current model.' : 'Candidate rejected.');
+      }
+    } else setTimeout(tick, 650);
+    if (S.screen === 'model') renderModel();
+  };
+  setTimeout(tick, 650);
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GhostNet Learning Loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~72ch) with full-width diagram and table blocks; side rail labels for stage numbers */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --ink:#14232c; --muted:#56656e; --rule:#d6dde1;
+  --accent:#a8631a; --accent-soft:#f4e6d6; --sea:#1f5f73; --sea-soft:#dcebef;
+  --ok:#2d7a4a; --ok-soft:#dff0e5; --warn:#9a4a12; --warn-soft:#f7e3d3; --stop:#a0322b; --stop-soft:#f6dedb;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e171c; --surface:#15222a; --ink:#e3eaed; --muted:#97a7b0; --rule:#2a3a43;
+  --accent:#e2a15a; --accent-soft:#3a2a18; --sea:#7cc0d3; --sea-soft:#17323b;
+  --ok:#7fcf9b; --ok-soft:#173326; --warn:#f0a874; --warn-soft:#3a2416; --stop:#f08a80; --stop-soft:#3c1d1a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e171c; --surface:#15222a; --ink:#e3eaed; --muted:#97a7b0; --rule:#2a3a43;
+  --accent:#e2a15a; --accent-soft:#3a2a18; --sea:#7cc0d3; --sea-soft:#17323b;
+  --ok:#7fcf9b; --ok-soft:#173326; --warn:#f0a874; --warn-soft:#3a2416; --stop:#f08a80; --stop-soft:#3c1d1a;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;padding-inline:16px;padding-block:40px 80px}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,5vw,2.9rem);font-weight:800;letter-spacing:-.01em}
+h2{font-size:1.6rem;font-weight:700}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0;max-width:68ch}
+section{display:flex;flex-direction:column;gap:18px}
+.eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.15rem;color:var(--muted);max-width:62ch}
+header{display:flex;flex-direction:column;gap:14px;border-bottom:1px solid var(--rule);padding-bottom:28px}
+.meta{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:var(--sea-soft);color:var(--ink);padding:1px 5px;border-radius:3px}
+.principle{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.principle div{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.principle b{font-family:var(--display);font-size:1.05rem}
+.principle span{color:var(--muted);font-size:.93rem}
+.diagram{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:18px;overflow-x:auto}
+.diagram pre.mermaid{margin:0;background:transparent;text-align:center}
+ul,ol{margin:0;padding-left:1.25em;display:flex;flex-direction:column;gap:6px;max-width:70ch}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap}
+.stages{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--sea);margin-left:8px}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;padding:0 0 22px 20px;position:relative}
+.stage::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--sea)}
+.stage .tag{font-family:var(--mono);font-size:.75rem;color:var(--sea);padding-top:3px;grid-row:span 2}
+.stage div{min-width:0}
+.stage p{color:var(--muted);font-size:.95rem}
+.gate{background:var(--surface);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.gate .head{padding:14px 18px;background:var(--accent-soft);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+.gate .head b{font-family:var(--display);font-size:1.1rem}
+.gate .head span{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.gate ol{padding:16px 18px 16px 2.4em;gap:10px}
+.gate .foot{border-top:1px solid var(--rule);padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.pill{display:inline-block;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;font-weight:500}
+.p-ok{background:var(--ok-soft);color:var(--ok)} .p-keep{background:var(--warn-soft);color:var(--warn)} .p-stop{background:var(--stop-soft);color:var(--stop)} .p-sea{background:var(--sea-soft);color:var(--sea)}
+.verdict{display:flex;flex-direction:column;gap:4px;font-size:.92rem;min-width:0}
+.callout{border-left:3px solid var(--accent);padding:4px 0 4px 16px;color:var(--ink);max-width:68ch}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.phase{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.phase .when{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.phase ul{font-size:.92rem}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.two>div{min-width:0;display:flex;flex-direction:column;gap:8px}
+.small{font-size:.9rem;color:var(--muted)}
+a{color:var(--sea)}
+</style>
+</head>
+<body>
+
+<main>
+<header>
+  <span class="eyebrow">GhostNet · architecture · 4 Oct 2026</span>
+  <h1>GhostNet Learning Loop</h1>
+  <p class="lede">One review screen, one kind of record, three results. Surveyors check what the model found and fix it. Training, testing and model upgrades happen behind the scenes and never block a survey.</p>
+  <p class="meta">Replaces the beta's separate labelling screen, review statuses and command-line export. Branch: beta/reviewed-learning.</p>
+</header>
+
+<section>
+  <span class="eyebrow">Why change it</span>
+  <h2>Today the same job lives in three places</h2>
+  <ul>
+    <li><b>Two screens do one job.</b> <code>/app/review</code> accepts or rejects a detection. <code>/app/labelling</code> draws and fixes boxes on the same frames. A detection also has three separate detail pages: <code>detections/[id]</code>, <code>review/[id]</code> and <code>sonar/[id]</code>.</li>
+    <li><b>Two stores of truth.</b> Review decisions go into <code>detection_reviews</code>, and labels go into <code>frame_labels</code>. The training export reads only the labels, so a surveyor's review never reaches the model.</li>
+    <li><b>Hidden rules.</b> Trial mode depends on the text <code>survey.source == "labelling-trial"</code>, and a survey is left out of training only if "BROKEN" is in its name.</li>
+    <li><b>The learning steps stop at a file.</b> The export writes a folder, and nothing in the app trains, tests, upgrades or rolls back.</li>
+  </ul>
+</section>
+
+<section>
+  <span class="eyebrow">The core idea</span>
+  <h2>Labelling and reviewing are the same work</h2>
+  <p>Every upload runs through the model. What the model finds are <b>suggestions</b>. The surveyor does four things with them: <b>confirm</b>, <b>correct</b>, <b>add</b> what was missed, or <b>reject</b>. Labelling a raw dataset and reviewing a live survey are both this same loop. The only difference is how thoroughly the surveyor goes through it.</p>
+  <div class="principle">
+    <div><b>One screen</b><span>The review workspace. Its two modes share the same tools: click outline, pot stamp, drag box, net brush.</span></div>
+    <div><b>One record</b><span>An <i>annotation</i>: frame, class, shape, who made it (model or surveyor) and what happened to it.</span></div>
+    <div><b>Three results</b><span>Contacts and report, a label download, and the training pool. All three are built from the same annotations.</span></div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">The whole picture</span>
+  <h2>Front of house and back of house</h2>
+  <p class="small">The upper half is what the surveyor sees. The lower half runs on the training machine and the admin's Model page.</p>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart TB
+  subgraph S["Surveyor (in the app)"]
+    direction LR
+    U["Upload<br/>goal: Find targets | Label a dataset<br/>switch: Let this survey improve the model"] --> P["Model runs<br/>suggestions for every frame"]
+    P --> W["Review workspace<br/>confirm · correct · add · reject"]
+    W --> C["Contacts, map, report"]
+    W --> L["Label download<br/>YOLO / COCO"]
+  end
+  W -- "complete frames<br/>+ every rejection" --> Q
+  subgraph B["Back of house (admin Model page)"]
+    direction LR
+    Q["Training pool<br/>consented, deduplicated"] --> R{"Ready?<br/>frames + class coverage"}
+    R -- yes --> T["Train on the training machine<br/>detector and U-Net separately"]
+    T --> E["Exam<br/>frozen test · site exam · fixed checks"]
+    E --> G{"Promotion gate"}
+    G -- pass --> A["Promote<br/>backend reloads, no restart<br/>old model kept"]
+    G -- fail --> K["Keep current model<br/>the new one is shelved, the data stays in the pool"]
+    A -. "one click" .-> RB["Roll back"]
+  end
+</pre>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">Surveyor journey</span>
+  <h2>Three steps: upload, review, deliver</h2>
+  <div class="two">
+    <div>
+      <h3>1 · Upload</h3>
+      <p class="small">There's one upload page with one extra choice, <b>the goal</b>:</p>
+      <ul class="small">
+        <li><b>Find targets</b> (the default for survey files): opens review on the contact list.</li>
+        <li><b>Label a dataset</b> (for folders of unlabelled images): opens review frame by frame and shows a progress meter.</li>
+      </ul>
+      <p class="small">Plus one switch: <b>Let this survey improve the model</b>. It's off unless the client agrees in writing. When it's on, the app sets aside about 15% of the survey lines for the exam at this point.</p>
+    </div>
+    <div>
+      <h3>2 · Review workspace</h3>
+      <p class="small">One screen with two modes and the same tools in both:</p>
+      <ul class="small">
+        <li><b>Targets mode:</b> go through contacts by priority. Each one gets Confirm, Change class or Not a target. If you spot a missed object, draw it straight on the frame.</li>
+        <li><b>Frame mode:</b> go through frames in order. Accept or reject every suggestion, add anything missed, then press <b>Frame complete</b>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>3 · Deliver</h3>
+      <ul class="small">
+        <li><b>Contacts, map and report</b> come from annotations that were confirmed, corrected or added. A box the surveyor drew becomes a real contact.</li>
+        <li><b>Label download</b> (YOLO or COCO) covers complete frames only. This is the "labelling on its own" use. It works even if the model never retrains.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">The one rule that keeps training clean</span>
+  <h2>A frame either counts as complete or it doesn't count</h2>
+  <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> Unseen
+  Unseen --> Touched: a flag, a fix or a rejection
+  Unseen --> Complete: Frame complete
+  Touched --> Complete: Frame complete
+  Complete --> Touched: edited afterwards
+  note right of Touched
+    rejections become hard negatives
+    added boxes WAIT, not trained yet
+  end note
+  note right of Complete
+    trains as a full frame
+    unless it is in the exam slice
+  end note
+</pre>
+  </div>
+  <p class="callout">When a surveyor flags one missed pot in Targets mode, the frame becomes <b>Touched</b>, not Complete. Training on it would teach the model that every other unlabelled object in that frame is seabed. That is exactly how ghost_pot went wrong: 23 of its 40 most confident "false alarms" were real pots nobody had labelled. A rejection is safe to use straight away, because the surveyor has said that spot is <i>not</i> a target. The review page shows a nudge: "3 frames you flagged need a full check before they can train the model". One click opens them in Frame mode.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Back of house</span>
+  <h2>From training pool to live model</h2>
+  <div class="stages">
+    <div class="stage"><span class="tag">POOL</span><div><h3>Training pool</h3><p>Complete frames from surveys with the switch on, plus rejection crops as hard negatives. Frames already in train, val or test are refused by content hash and by perceptual hash, because near-duplicate pings have the same content under different names. Exam-slice frames go to the exam, never here.</p></div></div>
+    <div class="stage"><span class="tag">READY</span><div><h3>Ready check</h3><p>The pool counts as full when it has at least <b>300 complete frames</b> from the site, every class it trains on has at least <b>30 boxes</b>, and it holds at least <b>200 hard negatives</b>. The Model page shows a progress bar for each class. A raw frame count doesn't count, because surveyors flag wrecks far more often than they confirm rock.</p></div></div>
+    <div class="stage"><span class="tag">TRAIN</span><div><h3>Train automatically, on the training machine</h3><p>Starts on its own when the pool is ready, and only on the office GPU or a rented one. It never runs on the survey laptop and never runs two trainings at once. It fine-tunes from the live model for 10–20 epochs. Each batch is <b>about 25% new data and 75% replayed old data</b>, chosen to keep every class represented, which stops the model forgetting. Net masks retrain the <b>U-Net</b> and all other classes retrain the <b>detector</b>, so each cycle produces two separate candidates.</p></div></div>
+    <div class="stage"><span class="tag">EXAM</span><div><h3>Exam</h3><p>Three tests:</p><ul class="small"><li>The <b>frozen test split</b>, scored per class with 95% bootstrap intervals resampled by survey line.</li><li>The <b>site exam slice</b> that was set aside at upload.</li><li><b>Fixed external checks</b>: the 9 boxable PINTA wrecks, and Klein false alarms per km². Forgetting usually shows up as extra false alarms, not as lower mAP.</li></ul></div></div>
+    <div class="stage"><span class="tag">GATE</span><div><h3>Promotion gate</h3><p>The rule is set out below. Pass and the new model goes live automatically. Fail and the current model stays.</p></div></div>
+    <div class="stage"><span class="tag">LIVE</span><div><h3>Model registry, reload, roll back</h3><p>Three slots: <b>live</b>, <b>previous</b>, <b>shelved</b>. Promoting moves the "live" pointer and tells the backend to reload. No restart is needed. Rolling back is one click from previous to live. Every model records which batches built it, so one client's data can be removed and the model retrained without it.</p></div></div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">Decision made</span>
+  <h2>The promotion rule</h2>
+  <p>You asked me to decide this. A new model goes live only if it is <b>proven better on the surveyor's own sea</b> and <b>not proven worse anywhere else</b>. If the result is "no measurable change", the current model stays.</p>
+  <div class="gate">
+    <div class="head"><b>should_promote(live, candidate)</b><span>all four must pass · run once for the detector, once for the U-Net</span></div>
+    <ol>
+      <li><b>Site gain proven.</b> On the site exam slice, the lower end of the 95% interval for the change in mAP50 is above 0. For the U-Net, the same test uses Dice and centroid recall.</li>
+      <li><b>No class confidently worse.</b> On the frozen test, no class has an interval that lies entirely below 0. This applies only to classes with at least <b>50 test boxes</b>. Smaller classes, such as real-frame ghost_net for the detector, are reported but don't vote.</li>
+      <li><b>False alarms don't climb.</b> Klein rock alarms per km² stay at or below the live model's × 1.10. PINTA wrecks named correctly at the shipped confidence floor stay at or above the live model's count (3 of 9 today).</li>
+      <li><b>It runs.</b> It loads, its inference time per frame is at most 1.2× the live model's, and its output format matches.</li>
+    </ol>
+    <div class="foot">
+      <div class="verdict"><span class="pill p-ok">promote</span>All four pass. It goes live automatically, the admin is notified, and the previous model stays one click away.</div>
+      <div class="verdict"><span class="pill p-keep">keep</span>No proven gain, or a test that's too small to tell. The candidate is shelved, the data stays in the pool, and the next cycle has more data.</div>
+      <div class="verdict"><span class="pill p-stop">reject</span>Rule 2 or 3 fails. The candidate is shelved and flagged, and the admin checks the pool for bad labels.</div>
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Why "no change" means keep</h3>
+      <p class="small">On this test set the noise is about ±0.03. gv8c beat gv8b by 0.007, which tells us nothing. A small fine-tune is expected to gain about 0.01. Promoting on results that small is a coin toss that still changes what surveyors see. Most cycles will end in <span class="pill p-keep">keep</span>. That's the safety system working, not a failure.</p>
+    </div>
+    <div>
+      <h3>Why the site slice decides</h3>
+      <p class="small">The point of this loop is adapting to <i>their</i> sonar and seabed. That's where we've measured the biggest weakness: 37 rock alarms over 2.1 km² on Klein, and 3 of 9 PINTA wrecks named correctly. The frozen test only checks that nothing else broke. So the site slice decides <i>whether</i> to promote, and the frozen test can only block it.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">What changes in the code</span>
+  <h2>Merge, replace, add</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Area</th><th>Today</th><th>Becomes</th></tr></thead>
+    <tbody>
+      <tr><td>Screens</td><td><code>review</code>, <code>review/[id]</code>, <code>labelling</code>, <code>detections/[id]</code>, <code>sonar/[id]</code></td><td>One page, <code>surveys/[id]/review</code>, with Targets and Frame modes. The <code>detections</code> list stays as the contact list.</td></tr>
+      <tr><td>Records</td><td><code>detection_reviews</code> + <code>labelling_sessions</code> / <code>frame_labels</code></td><td><code>annotations</code> (current state) + <code>annotation_events</code> (append-only history for audit) + <code>frame_status</code> (unseen, touched, complete)</td></tr>
+      <tr><td>Review statuses</td><td>pending, unknown, accepted_artificial, rejected_natural</td><td>confirmed, corrected, added, rejected, unsure. A rejected suggestion keeps an optional "natural" reason.</td></tr>
+      <tr><td>Survey</td><td>free-text <code>source</code>, "BROKEN" in the name</td><td><code>goal</code> (targets or dataset), <code>learning_consent</code>, <code>exam_lines</code>, <code>exclude_from_learning</code></td></tr>
+      <tr><td>Export</td><td>command-line script → folder on disk</td><td>The label download is an API route. The pool builder runs as a worker job. <code>SPLIT_POLICY["REVIEWED"]</code> is fixed to train.</td></tr>
+      <tr><td>Models</td><td>file path plus env var, cached in <code>infer.py _MODEL</code></td><td><code>model_versions</code> (live, previous, shelved, plus which data built each one), a <code>reload()</code> in <code>infer.py</code> and <code>netseg.py</code>, and admin promote and roll-back endpoints</td></tr>
+      <tr><td>Training</td><td>run <code>train.py</code> by hand on another tree</td><td><code>training_runs</code> table plus a separate worker on the GPU machine. It polls for "ready", trains, runs the exam, writes the report, and calls the gate.</td></tr>
+      <tr><td>Trial code</td><td>Trial modes are built into the labelling screen</td><td>Moves out to <code>ai/experiments/labelling-trial</code>. The app has no trial logic.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Build order</span>
+  <h2>Three phases</h2>
+  <div class="phases">
+    <div class="phase"><span class="pill p-sea">Phase 1 · ~4 days</span><h3>One workspace</h3><span class="when">before round 2</span><ul><li>Annotations, events and frame status tables. Migrate both old stores into them.</li><li>Review workspace with Targets and Frame modes, built from the existing labelling tools.</li><li>Contacts built from annotations, so missed objects become contacts.</li><li>Label download (YOLO and COCO).</li><li>Survey goal and consent switch.</li></ul></div>
+    <div class="phase"><span class="pill p-sea">Phase 2 · ~2 days</span><h3>Exam and gate</h3><span class="when">before round 2</span><ul><li>Training pool builder and exam-slice split by survey line.</li><li>Exam report with bootstrap intervals.</li><li><code>should_promote</code> and the model registry, with reload and roll back.</li><li>Demo it on candidates already on disk: gv8c vs gv8b should come out <span class="pill p-keep">keep</span>.</li></ul></div>
+    <div class="phase"><span class="pill p-sea">Phase 3 · production</span><h3>Automatic training</h3><span class="when">after round 2</span><ul><li>Training worker on a GPU machine, polling the ready check.</li><li>Scheduled runs, one at a time.</li><li>Records of which data built each model, and removing one client's data.</li><li>Per-sonar-make fine-tuned heads if one shared model drags clients down.</li></ul></div>
+  </div>
+  <p class="callout">The round-2 demo goes label → complete frame → pool → exam report → gate decision. It does not include a live retrain. The expected gain of about 0.01 sits inside the noise, and a retrain costs a laptop-day. The demo shows the loop is safe and works. The retrain comes once a site has given us 300 or more complete frames.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'neutral', flowchart: { htmlLabels: true, useMaxWidth: true }, themeVariables: { fontSize: '15px' } });
+</script>
+</body>
+</html>
