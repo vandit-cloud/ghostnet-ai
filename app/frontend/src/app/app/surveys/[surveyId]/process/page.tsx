@@ -194,6 +194,8 @@ Continue?`
 
           {isFinished && presented && <CompletionPanel job={job} surveyId={surveyId} onReprocess={handleReprocess} />}
 
+          {(isFinished || isStopped) && presented && <AiWarningsPanel job={job} />}
+
           {isStopped && presented && (
             <div className="rounded-md border border-abyss-600 bg-abyss-800/40 p-5">
               <p className="text-sm text-slate-200">
@@ -341,6 +343,30 @@ function NotStarted({
  * succeed was left on a screen that said nothing about it -- A2 in
  * docs/KNOWN_ISSUES.md. Every link carries `survey_id` so the destination
  * opens scoped to this survey rather than to every survey in the database. */
+/** Why the AI's output looks the way it does: no coordinates, a frame that
+ * is not sonar, ping dropout, suppressed weak candidates. The backend used to
+ * drop these, so a careful result read as a broken one. */
+function AiWarningsPanel({ job }: { job: ProcessingJob }) {
+  const entries = Object.entries(job.ai_warnings ?? {}).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return null;
+  const total = Math.max(job.frames_processed + job.frames_failed, 1);
+  return (
+    <div className="rounded-md border border-alert-high/40 bg-alert-high/5 p-5">
+      <p className="text-sm font-medium text-slate-200">Notes from the detector</p>
+      <ul className="mt-2 space-y-1.5 text-xs text-slate-400">
+        {entries.map(([message, frames]) => (
+          <li key={message} className="flex gap-3">
+            <span className="shrink-0 tabular-nums text-slate-500">
+              {frames === total ? "every frame" : `${frames} of ${total} frames`}
+            </span>
+            <span>{message}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CompletionPanel({
   job,
   surveyId,

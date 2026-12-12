@@ -11,6 +11,7 @@ call (e.g. POST /ai/v1/infer) - no other module needs to change.
 import hashlib
 import logging
 import random
+import threading
 from pathlib import Path
 from typing import Protocol
 
@@ -110,12 +111,30 @@ def get_ai_adapter() -> AIServiceAdapter:
     `provenance.model_version` -- "mock-ghostnet-dev-v0" for the mock, the run
     name (e.g. "gv5-yolo11s") for the real one -- so a stored detection can
     never be mistaken for the other kind later.
-    """
-    from app.services.ghostnet_adapter import try_build
 
-    real = try_build()
-    if real is not None:
-        logger.info("AI adapter: ghostnet (weights loaded=%s)", real.loaded)
-        return real
+    Built ONCE per process. Every job used to construct a fresh adapter, which
+    re-ran the contract check, warmup() and a priming inference on a blank tile
+    before scoring a single frame. Only the real adapter is cached: falling
+    back to the mock is retried on the next job, so a model that failed to
+    load at startup is picked up without a restart once it is fixed.
+    """
+    global _REAL_ADAPTER
+    if _REAL_ADAPTER is not None:
+        return _REAL_ADAPTER
+    with _ADAPTER_LOCK:
+        if _REAL_ADAPTER is not None:
+            return _REAL_ADAPTER
+        from app.services.ghostnet_adapter import try_build
+
+        real = try_build()
+        if real is not None:
+            logger.info("AI adapter: ghostnet (weights loaded=%s)", real.loaded)
+            if real.loaded:
+                _REAL_ADAPTER = real
+            return real
     logger.warning("AI adapter: MockAIAdapter -- these are NOT real detections")
     return MockAIAdapter()
+
+
+_REAL_ADAPTER = None
+_ADAPTER_LOCK = threading.Lock()

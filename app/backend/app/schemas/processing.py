@@ -24,6 +24,7 @@ class ProcessingJobOut(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     error_summary: str | None
+    ai_warnings: dict[str, int] = {}
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

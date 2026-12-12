@@ -3,7 +3,8 @@ REM Auto-start wrapper for the GhostNet-AI backend (Task Scheduler runs this at 
 REM Single worker on purpose: processing_service keeps its running-job table in
 REM process memory and slowapi's rate limiter is in-memory too, so a second
 REM worker silently breaks job cancellation and halves the rate limits.
-cd /d "E:\ghostnet-docker-demo\app\backend"
+REM Relative to this script (scripts\demo\), so the repo can live anywhere.
+cd /d "%~dp0..\..\app\backend"
 REM Apply database migrations first. Nothing else runs them, and a model that
 REM gains a column with its migration unapplied keeps /health and login green
 REM while every detection query 500s -- the dashboards just render empty

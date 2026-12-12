@@ -10,7 +10,7 @@ import { EvidenceSummary } from "@/components/EvidenceSummary";
 import { ErrorState, LoadingSkeleton } from "@/components/States";
 import { SonarViewer } from "@/components/SonarViewer";
 import { useDetection, useDetectionReviews } from "@/features/detections/hooks";
-import { formatConfidence, formatCoordinate, formatDateTime, formatDetectionClassWithDetector } from "@/utils/format";
+import { formatConfidence, formatCoordinate, formatDateTime, formatDetectionClassWithDetector, isConfidenceUncalibrated } from "@/utils/format";
 import { ReviewOnlyBanner } from "@/components/ReviewOnlyBanner";
 import { NoGeometryNote } from "@/components/NoGeometryNote";
 
@@ -91,7 +91,10 @@ export default function DetectionDetailPage() {
         <div className="space-y-3">
           <ExpandableSection title="AI Evidence" defaultOpen>
             <Row label="AI Confidence (raw)" value={formatConfidence(detection.raw_score)} />
-            <Row label="Calibrated Confidence" value={formatConfidence(detection.calibrated_confidence)} />
+            <Row
+              label={isConfidenceUncalibrated(detection) ? "Model Score (uncalibrated)" : "Calibrated Confidence"}
+              value={formatConfidence(detection.calibrated_confidence)}
+            />
             <Row label="Uncertainty" value={<UncertaintyLabel level={detection.uncertainty} />} />
             <div className="mt-2 border-t border-abyss-700 pt-2">
               <EvidenceSummary evidence={detection.evidence_summary} />

@@ -307,3 +307,26 @@ def test_ingest_stores_the_sonar_geometry_from_frame_meta(db_session, monkeypatc
         # depth and range stay NULL on purpose -- they are NOT altitude and
         # range_resolution, and substituting them corrupts every position.
         assert f.depth is None and f.range is None
+
+
+def test_jsf_is_rejected_at_upload_not_silently_accepted():
+    """There is no JSF reader, so a .jsf must fail validation with a reason
+    rather than land as VALID with zero frames."""
+    from app.models.enums import FileValidationStatus
+    from app.services.file_service import validate_upload
+
+    status, message = validate_upload("line01.jsf", 1024)
+    assert status == FileValidationStatus.INVALID
+    assert ".jsf" in message
+
+
+def test_sidecar_json_and_csv_are_refused_not_stored_as_empty_surveys():
+    """Nothing reads a .json or .csv upload: they used to be stored as VALID
+    with zero frames, so a survey of them processed to an empty result."""
+    from app.models.enums import FileValidationStatus
+    from app.services.file_service import validate_upload
+
+    for name in ("nav.json", "nav.csv"):
+        status, message = validate_upload(name, 1024)
+        assert status == FileValidationStatus.INVALID
+        assert name[name.rfind("."):] in message

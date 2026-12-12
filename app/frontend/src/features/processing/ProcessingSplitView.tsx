@@ -509,7 +509,9 @@ export function ProcessingSplitView({
               <div className={css.empty}>
                 {isStopped(job.status)
                   ? job.error_summary ?? `The run stopped after ${done} of ${N} frames. Frames already saved are kept.`
-                  : `No targets found in the surveyed frames. That is a result, not an error: no contact met the reporting floor in ${done} processed frame${done === 1 ? "" : "s"}.`}
+                  : job.detections_found > 0
+                    ? `${job.detections_found} candidate${job.detections_found === 1 ? "" : "s"} found. Net outlines are review-only and are listed in the review queue rather than drawn here as contacts.`
+                    : `No targets found in the surveyed frames. That is a result, not an error: no contact met the reporting floor in ${done} processed frame${done === 1 ? "" : "s"}.`}
               </div>
             )}
             <div className={css.btns}>

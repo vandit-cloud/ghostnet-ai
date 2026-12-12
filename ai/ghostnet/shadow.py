@@ -65,6 +65,7 @@ from __future__ import annotations
 import numpy as np
 
 from .geo import SonarGeometry, pixel_to_ground_offset
+from .taxonomy import SOURCE_ALIASES
 
 #: Flank contrast, in units of the object's own mean return, above which the
 #: away-flank is called a shadow. 0.25 sits just below the random-pair median
@@ -76,6 +77,10 @@ CONFIRM_CONTRAST = 0.25
 WEAK_CONTRAST = 0.10
 
 #: Classes that lie flat on the seabed and are not expected to cast a shadow.
+#: TRAINING-vocabulary names. Callers must pass the detector's own class, not
+#: the contract's: a wreck reports as contract 'debris', and judging it by that
+#: name told reviewers a hull standing proud of the seabed was flat-lying
+#: (seen on a real wreck with a visible shadow, 11 Dec 2026).
 FLAT_CLASSES = frozenset({"debris", "ghost_net"})
 
 
@@ -143,7 +148,8 @@ def shadow_context(
     if contrast >= WEAK_CONTRAST:
         return (f"weak: the {where} flank is {drop:.0%} darker than the near flank, "
                 "within the range ordinary seabed variation also produces")
-    if cls in FLAT_CLASSES:
+    name = cls.strip().lower()
+    if SOURCE_ALIASES.get(name, name) in FLAT_CLASSES:
         return ("absent, as expected: a flat-lying target casts no shadow, so this is "
                 "not evidence against the detection")
     return "absent: no flank darkening away from nadir"

@@ -3,6 +3,21 @@ export function formatConfidence(value: number | null | undefined): string {
   return `${Math.round(value * 100)}%`;
 }
 
+/**
+ * True when a detection's `calibrated_confidence` is NOT calibrated.
+ *
+ * The net segmentation model's scores pass through untouched -- the
+ * calibrator was fitted on the box detector and means nothing for it -- and
+ * the AI says so in `evidence_summary.notes` (ai/ghostnet/infer.py). The
+ * field name stays `calibrated_confidence` because the contract is frozen, so
+ * the screen has to read the note: labelling a raw 0.97 "Calibrated
+ * Confidence 97%" is the exact overclaim the note exists to prevent.
+ */
+export function isConfidenceUncalibrated(detection: { evidence_summary?: Record<string, unknown> | null }): boolean {
+  const notes = detection.evidence_summary?.notes;
+  return typeof notes === "string" && notes.includes("confidence is uncalibrated");
+}
+
 export function formatCoordinate(value: number | null | undefined, digits = 5): string {
   if (value === null || value === undefined) return "—";
   return value.toFixed(digits);

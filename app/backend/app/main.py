@@ -21,6 +21,7 @@ from app.api.v1 import (
     processing,
     reports,
     surveys,
+    users,
     ws,
 )
 from app.core.config import get_settings
@@ -92,4 +93,5 @@ app.include_router(processing.router, prefix=settings.api_v1_prefix)
 app.include_router(detections.router, prefix=settings.api_v1_prefix)
 app.include_router(maps.router, prefix=settings.api_v1_prefix)
 app.include_router(reports.router, prefix=settings.api_v1_prefix)
+app.include_router(users.router, prefix=settings.api_v1_prefix)
 app.include_router(ws.router, prefix=settings.api_v1_prefix)

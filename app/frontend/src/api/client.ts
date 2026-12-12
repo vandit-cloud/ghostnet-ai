@@ -94,12 +94,19 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}, _r
   return (await response.json()) as T;
 }
 
-export async function apiFetchBlob(path: string): Promise<Blob> {
+export async function apiFetchBlob(path: string, _retried = false): Promise<Blob> {
   const token = useAuthStore.getState().token;
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE_URL}${path}`, { headers });
+  // Same refresh-once rule as apiFetch: frame images and report downloads
+  // otherwise break silently the moment the access token expires.
+  if (response.status === 401 && !_retried) {
+    const newToken = await refreshAccessToken();
+    if (newToken) return apiFetchBlob(path, true);
+    useAuthStore.getState().clearSession();
+  }
   if (!response.ok) {
     throw new Error(`Failed to download: ${response.statusText}`);
   }

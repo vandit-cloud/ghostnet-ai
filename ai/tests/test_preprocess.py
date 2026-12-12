@@ -71,3 +71,30 @@ def test_names_are_a_wire_format():
 def test_provenance_reports_the_active_filter():
     assert Settings().provenance()["preprocessing_version"] == "none"
     assert Settings(preprocessing="median3-v1").provenance()["preprocessing_version"] == "median3-v1"
+
+
+def test_the_detector_is_fed_what_provenance_claims(tmp_path):
+    """preprocess() used to be defined and never called at inference, so a
+    configured filter changed provenance and nothing else. With "none" the
+    detector still gets the raw paths (every published number was measured that
+    way); with a filter it gets the filtered pixels."""
+    import cv2
+    from ghostnet.infer import _model_sources
+
+    g = seabed()
+    p = tmp_path / "f.png"
+    cv2.imwrite(str(p), g)
+
+    assert _model_sources([str(p)], Settings()) == [str(p)]
+
+    (fed,) = _model_sources([str(p)], Settings(preprocessing="median3-v1"))
+    assert fed.shape == (*g.shape, 3)
+    assert np.array_equal(fed[..., 0], preprocess(g, "median3-v1"))
+
+
+def test_an_unreadable_frame_is_passed_through_as_its_path(tmp_path):
+    from ghostnet.infer import _model_sources
+
+    bad = tmp_path / "broken.png"
+    bad.write_bytes(b"not an image")
+    assert _model_sources([str(bad)], Settings(preprocessing="median3-v1")) == [str(bad)]

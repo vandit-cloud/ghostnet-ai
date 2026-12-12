@@ -34,6 +34,26 @@ def _analyze(adapter: AIServiceAdapter, **kwargs):
     with _INFERENCE_LOCK:
         return adapter.analyze_frame(**kwargs)
 
+#: Distinct warning messages kept per job. Most are identical on every frame
+#: ("no position: ..."), but a few carry a number, and a run must not grow an
+#: unbounded JSON blob. Past the cap, the rest are counted under one key.
+MAX_WARNING_KINDS = 25
+OTHER_WARNINGS_KEY = "other warnings"
+
+
+def merge_warnings(existing: dict | None, frame_warnings: list[str]) -> dict:
+    """Fold one frame's warnings into the job's {message: frames} tally.
+
+    Returns a NEW dict: the column is plain JSON, and SQLAlchemy only notices
+    a reassignment, not an in-place mutation.
+    """
+    out = dict(existing or {})
+    for message in dict.fromkeys(frame_warnings):     # once per frame, in order
+        key = message if message in out or len(out) < MAX_WARNING_KINDS else OTHER_WARNINGS_KEY
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
 ACTIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.VALIDATING, JobStatus.PROCESSING)
 
 
@@ -252,6 +272,11 @@ async def _run_job(job_id: uuid.UUID) -> None:
             if str(job_id) in _cancel_flags:
                 job.status = JobStatus.CANCELLED
                 job.completed_at = datetime.now(timezone.utc)
+                # Without this the survey reads PROCESSING forever. Frames that
+                # finished before the cancel keep their detections, so a
+                # cancel after progress is a partial result, not a fresh one.
+                if survey:
+                    survey.status = SurveyStatus.PARTIAL if job.frames_processed > 0 else SurveyStatus.UPLOADED
                 db.commit()
                 await _emit(str(survey_id), "job.updated", {"job_id": str(job_id), "status": job.status, "stage": job.stage})
                 _cancel_flags.discard(str(job_id))
@@ -296,6 +321,10 @@ async def _run_job(job_id: uuid.UUID) -> None:
                     metadata=metadata,
                 )
 
+                frame_warnings = list(result.warnings or [])
+                if frame_warnings:
+                    job.ai_warnings = merge_warnings(job.ai_warnings, frame_warnings)
+
                 job.stage = JobStage.SAVING
                 for ai_detection in result.detections:
                     try:
@@ -317,6 +346,7 @@ async def _run_job(job_id: uuid.UUID) -> None:
                 logger.exception("Frame processing failed for %s", frame.frame_id)
                 job.frames_failed += 1
                 frame_failed = True
+                frame_warnings = []
 
             job.progress = int(((job.frames_processed + job.frames_failed) / max(job.frames_total, 1)) * 100)
             db.commit()
@@ -334,6 +364,8 @@ async def _run_job(job_id: uuid.UUID) -> None:
                     "frame_index": frame_index,
                     "frame_id": str(frame.id),
                     "failed": frame_failed,
+                    # The AI's reasons for anything odd on this frame.
+                    "warnings": frame_warnings,
                 },
             )
 
@@ -362,7 +394,15 @@ async def _run_job(job_id: uuid.UUID) -> None:
             job.status = JobStatus.FAILED
             job.error_summary = "Processing job failed unexpectedly."
             job.completed_at = datetime.now(timezone.utc)
+            survey = db.get(Survey, job.survey_id)
+            if survey:
+                survey.status = SurveyStatus.FAILED
             db.commit()
+            # The page is waiting on the socket; without this it spins forever.
+            try:
+                await _emit(str(job.survey_id), "job.updated", {"job_id": str(job_id), "status": job.status, "stage": job.stage})
+            except Exception:
+                logger.exception("Could not broadcast failure of job %s", job_id)
     finally:
         _running_tasks.pop(str(job_id), None)
         db.close()

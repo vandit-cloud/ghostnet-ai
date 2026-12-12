@@ -77,6 +77,14 @@ export function useSurveyRealtime(
           // The run's final counts land here, so the "vs. last run" comparison
           // has to re-read rather than keep showing the mid-run numbers.
           queryClient.invalidateQueries({ queryKey: ["survey-jobs", surveyId] });
+          // A finished run re-reads its results once more. The per-detection
+          // events can race the page's own fetches, and the completion card
+          // once read "no targets found" over a run that had found 20.
+          if (payload.status && !["QUEUED", "VALIDATING", "PROCESSING"].includes(String(payload.status))) {
+            queryClient.invalidateQueries({ queryKey: ["detections"] });
+            queryClient.invalidateQueries({ queryKey: ["survey-frames", surveyId] });
+            queryClient.invalidateQueries({ queryKey: ["survey-map", surveyId] });
+          }
           break;
         case "frame.processed":
           if (payload.job_id) {

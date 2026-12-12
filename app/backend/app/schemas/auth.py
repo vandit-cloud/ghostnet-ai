@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from app.models.enums import Role
@@ -27,6 +29,13 @@ class LogoutRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str
+
+
+class IssuedResetToken(BaseModel):
+    """Shown once, to the admin who issued it; only its hash is stored."""
+
+    token: str
+    expires_at: datetime
 
 
 class ChangePasswordRequest(BaseModel):

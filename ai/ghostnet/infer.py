@@ -42,6 +42,7 @@ from .decision import (
     normalise_class,
 )
 from .netseg import load_net_model, net_model_error, predict_nets
+from .preprocess import preprocess
 from .geo import SonarGeometry, geotag_pixel, pixel_to_ground_offset, position_error_m
 
 logger = logging.getLogger(__name__)
@@ -279,6 +280,31 @@ def _detector_conf(settings: Settings) -> float:
     return min(settings.raw_conf_threshold, settings.raw_conf_threshold_net)
 
 
+def _model_sources(paths: list[str], settings: Settings) -> list:
+    """What the detector is actually fed: the file paths, or filtered arrays.
+
+    `Settings.preprocessing` is reported in every payload's provenance, so it
+    has to be what ran. Until 12 Dec 2026 it was not: preprocess() was defined
+    and never called, so setting a filter left inference byte-identical while
+    provenance claimed the filter. With the default "none" the paths go through
+    untouched -- the decode path, and therefore every published number, is
+    unchanged. A frame that will not decode is passed through as its path, so
+    the detector raises on it exactly as it always did and the caller degrades.
+    """
+    if settings.preprocessing == "none":
+        return paths
+    import cv2
+
+    out: list = []
+    for p in paths:
+        gray = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        if gray is None:
+            out.append(p)
+            continue
+        out.append(cv2.cvtColor(preprocess(gray, settings.preprocessing), cv2.COLOR_GRAY2BGR))
+    return out
+
+
 def _predict_many(model, paths: list[str], settings: Settings) -> list:
     """One model call for many frames.
 
@@ -297,9 +323,10 @@ def _predict_many(model, paths: list[str], settings: Settings) -> list:
     own CPU (144 ms/frame), which is the kind of result that gets blamed on
     the model.
     """
+    source = _model_sources(paths, settings)
     with _PREDICT_LOCK:
         return list(model.predict(
-            source=paths,
+            source=source,
             imgsz=settings.imgsz,
             conf=_detector_conf(settings),
             iou=settings.iou_threshold,
@@ -461,7 +488,11 @@ def detect(
         net_model = load_net_model(settings) if gray is not None else None
         if net_model is not None:
             try:
-                nets = predict_nets(net_model, gray, settings, lock=_PREDICT_LOCK)
+                # Same filter as the box detector, so the two models never
+                # see different versions of one frame.
+                nets = predict_nets(
+                    net_model, preprocess(gray, settings.preprocessing), settings, lock=_PREDICT_LOCK
+                )
             except Exception as exc:
                 result.warnings.append(
                     f"net segmentation model failed on this frame ({type(exc).__name__}); "
@@ -592,7 +623,12 @@ def detect(
                 evidence_summary=EvidenceSummary(
                     artificial_verification="positive" if cls_out != "natural" else "negative",
                     shadow_context=(
-                        shadow_context(gray, item["bbox"], geom, cls_out)
+                        # The DETECTOR's class, not the contract's: a wreck
+                        # reports as contract 'debris', and 'debris' is a
+                        # flat class, so a wreck was told it lies flat.
+                        shadow_context(
+                            gray, item["bbox"], geom, "ghost_net" if from_net_model else item["cls"]
+                        )
                         if gray is not None
                         else "not_evaluated: frame could not be read for shadow analysis"
                     ),

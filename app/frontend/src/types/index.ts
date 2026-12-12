@@ -85,6 +85,8 @@ export interface ProcessingJob {
   started_at: string | null;
   completed_at: string | null;
   error_summary: string | null;
+  /** The AI's per-frame warnings, folded into {message: frames that raised it}. */
+  ai_warnings?: Record<string, number>;
   created_at: string;
 }
 

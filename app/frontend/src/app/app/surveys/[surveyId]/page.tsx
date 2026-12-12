@@ -196,7 +196,7 @@ export default function SurveyDetailPage() {
           </p>
           <UploadDropzone
             onFilesSelected={handleFiles}
-            accept=".xtf,.sdf,.jsf,.tif,.tiff,.png,.jpg,.jpeg"
+            accept=".xtf,.sdf,.tif,.tiff,.png,.jpg,.jpeg"
             busy={uploading}
           />
         </section>

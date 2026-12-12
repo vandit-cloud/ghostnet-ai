@@ -9,6 +9,7 @@ from app.core.security import (
     create_access_token,
     hash_opaque_token,
     hash_password,
+    new_password_reset_token,
     new_refresh_token,
     verify_password,
 )
@@ -91,6 +92,39 @@ def logout(db: Session, raw_refresh_token: str | None, actor: User, request: Req
             token.revoked_at = datetime.now(timezone.utc)
     audit_service.log(db, actor=actor, action="auth.logout", entity_type="user", entity_id=str(actor.id), request=request)
     db.commit()
+
+
+def issue_password_reset(
+    db: Session, admin: User, user_id, request: Request | None = None
+) -> tuple[str, datetime]:
+    """Mint a single-use reset token for `user_id`; returns (raw_token, expires_at).
+
+    The redeeming half (`reset_password`) existed with nothing that ever
+    created a token, so a locked-out user had no way back in short of the
+    database. There is no mail service, so the raw token goes back to the
+    admin to hand over out-of-band; only its hash is stored. Any older unused
+    token for the same user is spent, so at most one is live at a time.
+    """
+    user = db.get(User, user_id)
+    if not user:
+        raise ApiError(404, "USER_NOT_FOUND", "User was not found.")
+
+    now = datetime.now(timezone.utc)
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+    ).update({"used_at": now})
+
+    raw, token_hash, _created_at, expires_at = new_password_reset_token()
+    db.add(
+        PasswordResetToken(
+            user_id=user.id, token_hash=token_hash, issued_by_user_id=admin.id, expires_at=expires_at
+        )
+    )
+    audit_service.log(
+        db, actor=admin, action="auth.password_reset_issued", entity_type="user", entity_id=str(user.id), request=request
+    )
+    db.commit()
+    return raw, expires_at
 
 
 def reset_password(db: Session, raw_token: str, new_password: str, request: Request | None = None) -> None:

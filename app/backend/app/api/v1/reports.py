@@ -5,9 +5,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.core.errors import ApiError
-from app.models.enums import ReportFormat, ReportStatus
+from app.models.enums import ReportFormat, ReportStatus, Role
 from app.models.user import User
 from app.schemas.report import ReportCreate, ReportOut
 from app.services import audit_service, report_service
@@ -21,7 +21,9 @@ async def create_report(
     request: Request,
     payload: ReportCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    # Generating a report writes a row and a file, so a read-only VIEWER may
+    # list and download reports but not create them.
+    user: User = Depends(require_roles(Role.ADMIN, Role.OPERATOR, Role.REVIEWER)),
 ) -> ReportOut:
     report = report_service.create_report(db, payload)
     audit_service.log(

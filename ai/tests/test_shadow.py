@@ -93,3 +93,14 @@ def test_object_never_suppressed_by_a_shadow_verdict():
     power to reject a detection, this test should be the thing that fails."""
     g, bbox = frame("right")
     assert isinstance(shadow_context(g, bbox, geom_with_nadir(0)), str)
+
+
+def test_a_wreck_is_never_told_it_lies_flat():
+    """Wrecks report as contract 'debris', a flat class. shadow_context is given
+    the detector's own class, and a wreck (or its dataset aliases) must get the
+    plain 'absent' sentence, never 'flat-lying ... as expected'."""
+    g = np.full((120, 200), 100, dtype=np.uint8)
+    g[40:60, 90:110] = 200
+    for name in ("wreck", "ship", "shipwreck"):
+        out = shadow_context(g, [90, 40, 20, 20], geom_with_nadir(0), cls=name)
+        assert "flat-lying" not in out, (name, out)

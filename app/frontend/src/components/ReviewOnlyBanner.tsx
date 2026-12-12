@@ -1,4 +1,4 @@
-import { formatConfidence } from "@/utils/format";
+import { formatConfidence, isConfidenceUncalibrated } from "@/utils/format";
 
 import type { Detection } from "@/types";
 
@@ -21,6 +21,7 @@ import type { Detection } from "@/types";
  */
 export function ReviewOnlyBanner({ detection }: { detection: Detection }) {
   const calibrated = formatConfidence(detection.calibrated_confidence);
+  const uncalibrated = isConfidenceUncalibrated(detection);
   const error = detection.position_error_m;
 
   return (
@@ -33,15 +34,32 @@ export function ReviewOnlyBanner({ detection }: { detection: Detection }) {
       </p>
       <p className="flex-1 text-[13.5px] font-light leading-[1.6] text-imperial/80">
         This is a candidate finding, not a confirmed location of gear, and not a navigational
-        product. The score beside it is{" "}
-        <b className="font-mono text-[12.5px] font-medium">calibrated_confidence</b>
-        {calibrated ? (
+        product.{" "}
+        {uncalibrated ? (
           <>
-            {" "}
-            (<b className="font-mono text-[12.5px] font-medium">{calibrated}</b>)
+            Its score
+            {calibrated ? (
+              <>
+                {" "}
+                (<b className="font-mono text-[12.5px] font-medium">{calibrated}</b>)
+              </>
+            ) : null}{" "}
+            comes from the net segmentation model and is <b>not calibrated</b>: no net data exists yet
+            to fit one, so read it as a ranking, not a probability.
           </>
-        ) : null}{" "}
-        — never the raw model output, which is shown only for audit.
+        ) : (
+          <>
+            The score beside it is{" "}
+            <b className="font-mono text-[12.5px] font-medium">calibrated_confidence</b>
+            {calibrated ? (
+              <>
+                {" "}
+                (<b className="font-mono text-[12.5px] font-medium">{calibrated}</b>)
+              </>
+            ) : null}{" "}
+            — never the raw model output, which is shown only for audit.
+          </>
+        )}
         {error !== null ? (
           <>
             {" "}
