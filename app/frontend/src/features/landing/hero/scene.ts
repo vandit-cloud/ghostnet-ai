@@ -689,7 +689,7 @@ export function initHero(): () => void {
 
      TARGETS are new. The contact stage below announces
 
-         ghost_net - 0.91 calibrated
+         ghost_net - 0.97 uncalibrated
 
      and until now there was no net in the scene to be that contact. There is
      one on the wreck at the end of the lane. */
@@ -734,7 +734,7 @@ export function initHero(): () => void {
   const SUBS=["28 m survey vessel<br>towfish stowed in the A-frame",
     "winch paying out<br>fish trimming nose-down",
     "swath open · 120 m across-track<br>waterfall painting",
-    "ghost_net · 0.91 calibrated<br>review_only — awaiting sign-off"];
+    "ghost_net · 0.97 uncalibrated<br>review_only — awaiting sign-off"];
   const stageIdx=(p)=> p<S_IDLE?0 : p<S_DEPLOY?1 : p<S_SEARCH?2 : 3;
   let shown=-1, pingN=18402;
 

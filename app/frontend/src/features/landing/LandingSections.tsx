@@ -140,7 +140,7 @@ export function OutputsSection() {
           <div className="cardfoot">
             <k>Reliability</k>
             <v>
-              p ≈ 0.91 <s>calibrated</s>
+              median 0.39 <s>calibrated · nets uncalibrated</s>
             </v>
           </div>
         </div>
@@ -272,7 +272,7 @@ const SPEC: [string, string][] = [
   ["Training data", "73 annotated chips, 425 polygons; 62 real net images total — the honest ceiling"],
   ["Net recall", "0.525 as polygons, from 0.000 posed as detection"],
   ["Area claimed", "7.0 % median per chip, against 56.5 % for a naive bounding box"],
-  ["Position error", "± 24 m median; reported per detection, never averaged away"],
+  ["Position error", "± 3.1 m median of the AI's own estimate; reported per detection, never averaged away"],
   [
     "Outputs",
     "GeoJSON polygons and CSV; calibrated score, position error, class and review state on every record",

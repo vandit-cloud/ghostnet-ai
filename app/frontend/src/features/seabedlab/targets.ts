@@ -11,7 +11,7 @@ import { patchUnderwater, type UnderwaterUniforms } from "./underwaterMaterial";
  *
  * WHY THIS EXISTS AT ALL. The hero's contact stage reads
  *
- *     ghost_net - 0.91 calibrated
+ *     ghost_net - 0.97 uncalibrated
  *     review_only - awaiting sign-off
  *
  * over a seabed containing rocks, broken slabs and coral. There is no net in it.

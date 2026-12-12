@@ -112,7 +112,7 @@ export function HeroSection() {
 
         <div id="instruments">
           <div className="marq">
-            GN-0412 · ping <em id="ping">18 402</em> &nbsp;·&nbsp; ghost_net 0.91 &nbsp;·&nbsp; ± 31 m
+            GN-0412 · ping <em id="ping">18 402</em> &nbsp;·&nbsp; ghost_net 0.97 uncalibrated &nbsp;·&nbsp; ± 3.1 m
             &nbsp;·&nbsp; review_only
           </div>
           <div className="rdo">
@@ -152,16 +152,22 @@ export function HeroSection() {
           </div>
         </div>
 
+        {/* Measured 12 Dec 2026 over the app's 60 stored detections (7 surveys):
+            median calibrated confidence of the 46 non-net detections, and
+            median of the AI's own position-error estimate on the 37 that have
+            a position (range 3.0-3.8 m) -- an estimate, not a ground-truth
+            comparison. The 0.91 / ±24 m these replace were design-prompt
+            placeholders with no source. Re-measure before changing. */}
         <div className="stats" id="stats">
           <div className="stat">
-            <b>0.91</b>
-            <span>calibrated · not raw</span>
+            <b>0.39</b>
+            <span>median calibrated confidence</span>
           </div>
           <div className="stat">
             <b>
-              ±24<s> m</s>
+              ±3.1<s> m</s>
             </b>
-            <span>median position error</span>
+            <span>median reported position error</span>
           </div>
           <div className="stat">
             <b>
